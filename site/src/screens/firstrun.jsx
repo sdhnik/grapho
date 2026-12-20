@@ -88,10 +88,10 @@ export function PhoneQr({ onDone }) {
       </div>
     );
   return (
-    <>
+    <div class="qr-box">
       <div class="qr" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }} />
       <div class="qr-note">Код містить токен, не показуй його іншим.<br />Зникне, щойно телефон підключиться.</div>
-    </>
+    </div>
   );
 }
 
@@ -151,10 +151,24 @@ function TokenSteps({ onOk, compact }) {
 }
 
 // ---- сканер QR на телефоні (FirstRunScan) ----
+// Задня камера: на телефонах з кількома камерами facingMode часто дає ширококутну,
+// і код виходить дрібним. Беремо основну (найменший номер серед задніх), даємо перемкнути.
+const isBack = (d) => /back|rear|environment|задн|тильн/i.test(d.label);
+const isWide = (d) => /ultra|wide|0\.5|macro|depth|tele/i.test(d.label);
+async function backCameras() {
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const back = all.filter(isBack);
+  const list = back.length ? back : all;
+  const num = (d) => Number((d.label.match(/(\d+)/) || [0, 99])[1]);
+  return [...list].sort((a, b) => isWide(a) - isWide(b) || num(a) - num(b));
+}
+
 function Scanner({ onClose, onDone }) {
   const video = useRef(null);
   const [state, setState] = useState('start'); // start | scan | found | err | nosupport
   const [msg, setMsg] = useState('');
+  const [cams, setCams] = useState([]);
+  const [cam, setCam] = useState(() => local('scanCam', null));
   useEffect(() => {
     let stream;
     let stop = false;
@@ -164,7 +178,28 @@ function Scanner({ onClose, onDone }) {
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+        if (cam) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: cam }, ...size } }).catch(() => null);
+        }
+        if (!stream) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', ...size } });
+          // Після дозволу видно назви камер: якщо відкрилась не основна задня, перемикаємось.
+          const list = await backCameras();
+          const cur = stream.getVideoTracks()[0]?.getSettings().deviceId;
+          if (list[0] && list[0].deviceId !== cur) {
+            const better = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: list[0].deviceId }, ...size } }).catch(() => null);
+            if (better) {
+              stream.getTracks().forEach((t) => t.stop());
+              stream = better;
+            }
+          }
+        }
+        if (stop) return stream.getTracks().forEach((t) => t.stop());
+        setCams(await backCameras());
+        const track = stream.getVideoTracks()[0];
+        const zoom = track.getCapabilities?.().zoom;
+        if (zoom && zoom.max > 1) track.applyConstraints({ advanced: [{ zoom: Math.min(2, zoom.max) }] }).catch(() => {});
         video.current.srcObject = stream;
         await video.current.play();
         setState('scan');
@@ -198,7 +233,14 @@ function Scanner({ onClose, onDone }) {
       stop = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [cam]);
+  function nextCam() {
+    const cur = video.current?.srcObject?.getVideoTracks()[0]?.getSettings().deviceId;
+    const i = cams.findIndex((c) => c.deviceId === cur);
+    const next = cams[(i + 1) % cams.length].deviceId;
+    setLocal('scanCam', next);
+    setCam(next);
+  }
   return (
     <div class="scan">
       <div class="scan-head">
@@ -210,6 +252,7 @@ function Scanner({ onClose, onDone }) {
         <video ref={video} playsInline muted />
         <i class="c tl" /><i class="c tr" /><i class="c bl" /><i class="c br" />
       </div>
+      {cams.length > 1 && state === 'scan' && <button class="btn outline scan-cam" onClick={nextCam}>Інша камера</button>}
       {state === 'found' && <div class="scan-ok"><Icon name="check" size={16} width={3} />{msg || 'Перевіряю токен…'}</div>}
       {state === 'err' && <div class="scan-err">{msg}</div>}
       {state === 'nosupport' && <div class="scan-err">Цей браузер не сканує QR. Відкрий звичайну камеру телефона, наведи на код і відкрий посилання.</div>}
