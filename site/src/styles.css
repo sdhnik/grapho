@@ -45,7 +45,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .logo { display: inline-flex; align-items: center; justify-content: center; background: var(--dark); flex: none; }
 .home-top { display: flex; align-items: center; gap: 12px; padding: 18px 0 14px; }
 .home-top .titles { flex: 1; min-width: 0; }
-.home-top .hello { font-size: 20px; font-weight: 800; }
+.home-top .hello { font-size: 24px; font-weight: 800; line-height: 1.2; }
 .home-top .date { font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 7px 11px; border-radius: 999px; background: var(--card); color: var(--ink); white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent-deep); }
