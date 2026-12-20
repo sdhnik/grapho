@@ -1,60 +1,282 @@
 import { useState } from 'preact/hooks';
-import { Header, fmtDay, fmtTime } from './ui.jsx';
-import { useStore } from '../hooks.js';
-import { BUILD, REPO, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
-import { data, refresh } from '../data.js';
-import { flush, queued } from '../queue.js';
-import { schedule } from '../schedule.js';
-import { PhoneQr, Gender } from './firstrun.jsx';
+import { fmtDay, fmtTime } from './ui.jsx';
+import { Icon } from '../icons.jsx';
+import { local, setLocal, useStore } from '../hooks.js';
+import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
+import { data, profile, refresh } from '../data.js';
+import { flush, queued, queueState } from '../queue.js';
+import { schedule, setSchedule } from '../schedule.js';
+import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
+// Опції за макетами Options / OptionsScrolled / OptionsDesktop.
 const DAY = { 1: 'Понеділок', 2: 'Вівторок', 3: 'Середа', 4: 'Четвер', 5: 'Пʼятниця', 6: 'Субота', 0: 'Неділя' };
+const order = (d) => (+d + 6) % 7;
+const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+const longDate = (iso) => {
+  const d = new Date(`${iso}T12:00:00`);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+};
+const dmy = (iso) => iso.split('-').reverse().join('.');
+const daysTo = (iso) => Math.max(0, Math.ceil((new Date(`${iso}T09:00:00`) - new Date()) / 86400000));
+
+export function Section({ title, right, children }) {
+  return (
+    <section class="osec">
+      <div class="osec-head">
+        <h2>{title}</h2>
+        {right && <span class="osec-right">{right}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({ title, sub, value, pill, onClick, open, last, children }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <>
+      <Tag class={`orow${last && !open ? ' last' : ''}`} onClick={onClick} aria-expanded={onClick ? !!open : undefined}>
+        <div class="orow-text">
+          <div class="orow-title">{title}</div>
+          {sub && <div class="orow-sub">{sub}</div>}
+        </div>
+        {pill && <span class="tpill">{pill}</span>}
+        {value && <span class="orow-value">{value}</span>}
+        {onClick && <span class={`chev${open ? ' open' : ''}`}><Icon name="chev" size={18} /></span>}
+      </Tag>
+      {open && <div class={`orow-panel${last ? ' last' : ''}`}>{children}</div>}
+    </>
+  );
+}
+
+function Toggle({ title, sub, on, onChange }) {
+  return (
+    <label class="orow toggle-row">
+      <div class="orow-text">
+        <div class="orow-title">{title}</div>
+        <div class="orow-sub">{sub}</div>
+      </div>
+      <input type="checkbox" class="toggle" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+function Banner({ icon, title, sub, tone = 'ok', children }) {
+  return (
+    <div class={`obanner ${tone}`}>
+      <Icon name={icon} size={18} />
+      <div style={{ flex: '1' }}>
+        <div class="obanner-title">{title}</div>
+        {sub && <div class="obanner-sub">{sub}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ---- Розклад письма ----
+function Schedule() {
+  const s = schedule();
+  const [open, setOpen] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState(null);
+  const [, force] = useState(0);
+  const days = Object.keys(s.writing).sort((a, b) => order(a) - order(b));
+  async function save(next) {
+    setSchedule(next);
+    force((x) => x + 1);
+    setErr(null);
+    try {
+      await saveProfile({ schedule: next }, 'Розклад письма');
+    } catch {
+      setErr('Збережено на цьому пристрої. У репозиторій запишу пізніше.');
+    }
+  }
+  const setTime = (d, t) => t && save({ ...s, writing: { ...s.writing, [d]: t } });
+  const remove = (d) => {
+    const w = { ...s.writing };
+    delete w[d];
+    setOpen(null);
+    save({ ...s, writing: w });
+  };
+  const add = (d) => {
+    setAdding(false);
+    setOpen(String(d));
+    save({ ...s, writing: { ...s.writing, [d]: '15:00' } });
+  };
+  const free = [1, 2, 3, 4, 5, 6, 0].filter((d) => !(d in s.writing));
+  return (
+    <Section title="Розклад письма" right="пн, ср, пт — уроки">
+      {days.map((d) => (
+        <Row title={DAY[d]} sub={s.notes?.[d]} pill={s.writing[d]} open={open === d} onClick={() => setOpen(open === d ? null : d)}>
+          <div class="orow-edit">
+            <label class="time-field">
+              <span>Початок</span>
+              <input type="time" value={s.writing[d]} onChange={(e) => setTime(d, e.target.value)} />
+            </label>
+            {days.length > 1 && <button class="btn outline sm" onClick={() => remove(d)}>Прибрати день</button>}
+          </div>
+        </Row>
+      ))}
+      {adding ? (
+        <div class="orow-panel last">
+          <div class="chips-row">
+            {free.map((d) => (
+              <button class="btn outline sm" onClick={() => add(d)}>{DAY[d]}</button>
+            ))}
+            <button class="btn outline sm" onClick={() => setAdding(false)}>Скасувати</button>
+          </div>
+        </div>
+      ) : (
+        free.length > 0 && (
+          <button class="olink" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={18} />
+            Додати день
+          </button>
+        )
+      )}
+      {err && <p class="ofoot">{err}</p>}
+    </Section>
+  );
+}
+
+// ---- Нагадування ----
+function Reminders() {
+  const phone = isPhone();
+  const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  const [, force] = useState(0);
+  const r = local('reminders', { write: true, cards: true, feedback: true });
+  const set = (k, v) => {
+    setLocal('reminders', { ...r, [k]: v });
+    force((x) => x + 1);
+  };
+  async function ask() {
+    try {
+      await Notification.requestPermission();
+    } catch {}
+    force((x) => x + 1);
+  }
+  let banner;
+  if (!phone) banner = <Banner icon="bell" title="Лише на телефоні" sub="на ПК сповіщення не приходять" />;
+  else if (perm === 'granted') banner = <Banner icon="bell" title="Дозволено на телефоні" sub="на ПК сповіщення не приходять" />;
+  else
+    banner = (
+      <Banner tone="warn" icon="bell" title="Сповіщення не дозволено" sub={perm === 'denied' ? 'дозволь у налаштуваннях Chrome для цього сайту' : 'без дозволу нагадування не прийдуть'}>
+        {perm === 'default' && <button class="btn sm" onClick={ask}>Дозволити</button>}
+      </Banner>
+    );
+  return (
+    <Section title="Нагадування">
+      {banner}
+      <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
+      <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
+      <Toggle title="Відгук готовий" sub="одразу після перевірки" on={r.feedback} onChange={(v) => set('feedback', v)} />
+      <p class="ofoot">Про кінець терміну токена нагадаємо завжди, за 14 днів. Самі сповіщення запрацюють в одному з наступних оновлень.</p>
+    </Section>
+  );
+}
+
+// ---- Про мене ----
+function About() {
+  const p = profile() || {};
+  const g = p.gender || local('gender', null);
+  const exam = p.exam || '2027-05-11';
+  const [open, setOpen] = useState(false);
+  const [n, setN] = useState(local('cardsPerDay', 8));
+  const step = (d) => {
+    const v = Math.min(30, Math.max(3, n + d));
+    setN(v);
+    setLocal('cardsPerDay', v);
+  };
+  return (
+    <Section title="Про мене">
+      <Row title="Граматичний рід" sub="для закінчень у листах" value={g ? 'налаштовано' : 'не вибрано'} open={open} onClick={() => setOpen(!open)}>
+        <Gender compact onPick={() => setTimeout(() => setOpen(false), 300)} />
+      </Row>
+      <Row title="Дата іспиту" sub={`${daysTo(exam)} днів`} value={longDate(exam)} />
+      <div class="orow last">
+        <div class="orow-text">
+          <div class="orow-title">Картки на день</div>
+          <div class="orow-sub">≈ {Math.max(1, Math.round(n * 0.4))} хвилини</div>
+        </div>
+        <div class="stepper">
+          <button aria-label="Менше" onClick={() => step(-1)}>−</button>
+          <span>{n}</span>
+          <button aria-label="Більше" onClick={() => step(1)}>+</button>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+// ---- Синхронізація ----
+function Sync() {
+  const d = data();
+  const q = queued();
+  const qs = queueState();
+  const gh = getGh();
+  const left = tokenDaysLeft();
+  const [open, setOpen] = useState(false);
+  const [qr, setQr] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const when = d.at ? `${fmtDay(d.at)} о ${fmtTime(d.at)}` : 'ще не було';
+  let banner;
+  if (d.error?.kind === 'token' || qs.error?.kind === 'token') banner = <Banner tone="err" icon="warn" title="Токен не працює" sub="створи новий і підключи ще раз" />;
+  else if (d.error?.kind === 'net') banner = <Banner tone="warn" icon="warn" title="Немає звʼязку" sub={`останнє оновлення: ${when}`} />;
+  else if (d.error) banner = <Banner tone="warn" icon="warn" title="Не вдалося оновити" sub={d.error.msg} />;
+  else banner = <Banner icon="check" title={q.length ? 'Чекає надсилання' : 'Синхронізовано'} sub={`${when} · ${q.length ? `у черзі ${q.length}` : 'у черзі нічого'}`} />;
+  async function sync() {
+    setBusy(true);
+    await Promise.all([refresh(), flush()]).catch(() => {});
+    setBusy(false);
+  }
+  return (
+    <Section title="Синхронізація">
+      {banner}
+      <Row title="Тексти й фото" sub="приватний репозиторій GitHub" value="grapho-data" />
+      <Row title="Перевірки" sub="у дні письма 8:05–21:05, в інші дні о 8:05 і 20:05" value="щогодини" />
+      <Row
+        title="Токен GitHub"
+        sub={left !== null && left <= 14 ? (left > 0 ? `закінчується через ${left} дн.` : 'термін дії минув') : 'нагадаємо за 14 днів до кінця'}
+        value={gh.expires ? `діє до ${dmy(gh.expires)}` : 'підключено'}
+        open={open}
+        onClick={() => setOpen(!open)}
+        last
+      >
+        <div class="orow-edit">
+          {!isPhone() && <button class="btn outline sm" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
+          <button class="btn outline sm" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
+        </div>
+        {qr && <PhoneQr onDone={() => setQr(false)} />}
+      </Row>
+      <button class="btn outline block sync-btn" onClick={sync} disabled={busy}>
+        <Icon name="sync" size={18} />
+        {busy ? 'Синхронізую…' : 'Синхронізувати зараз'}
+      </button>
+    </Section>
+  );
+}
 
 export function Options() {
   useStore();
-  const [qr, setQr] = useState(false);
-  const gh = getGh();
-  const left = tokenDaysLeft();
-  const d = data();
-  const s = schedule();
   return (
     <>
-      <Header title="Опції" cls="page" />
+      <header class="header page opt-head">
+        <h1>Опції</h1>
+        <span class="opt-sub">Розклад, нагадування, синхронізація</span>
+      </header>
       <main class="main">
-        <div class="card">
-          <h2>Синхронізація</h2>
-          <p class="sub">
-            Репозиторій {REPO}. {d.at ? `Оновлено ${fmtDay(d.at)} о ${fmtTime(d.at)}.` : 'Ще не оновлювалось.'}
-            {queued().length ? ` Чекає надсилання: ${queued().length}.` : ''}
-          </p>
-          {d.error && <p class="error">{d.error.msg}</p>}
-          <p class="sub">Перевірка текстів: у дні письма щогодини з 8:05 до 21:05, в інші дні о 8:05 і 20:05.</p>
-          <button class="btn outline" onClick={() => { refresh(); flush(); }}>Синхронізувати зараз</button>
-        </div>
-        <div class="card">
-          <h2>Токен GitHub</h2>
-          <p class="sub">
-            {left === null ? 'Термін дії не вказано.' : left > 0 ? `Діє ще ${left} дн.` : 'Термін дії минув.'}
-            {left !== null && left <= 14 && left > 0 ? ' Час створити новий.' : ''}
-            {gh.ok ? ` Перевірено ${fmtDay(gh.ok)}.` : ''}
-          </p>
-          <div class="row">
-            {!isPhone() && <button class="btn outline" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
-            <button class="btn outline" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
+        <div class="opt-grid">
+          <div class="opt-col">
+            <Schedule />
+            <Reminders />
           </div>
-          {qr && <PhoneQr onDone={() => setQr(false)} />}
+          <div class="opt-col">
+            <About />
+            <Sync />
+          </div>
         </div>
-        <div class="card">
-          <h2>Розклад письма</h2>
-          {Object.entries(s.writing).sort(([a], [b]) => ((+a + 6) % 7) - ((+b + 6) % 7)).map(([dow, t]) => (
-            <p class="sub" style={{ margin: '4px 0' }}>{DAY[dow]}, {t}</p>
-          ))}
-          <p class="muted">Понеділок, середа й пʼятниця — уроки з викладачем. Змінювати розклад можна буде в наступному оновленні.</p>
-        </div>
-        <div class="card">
-          <h2>Про мене</h2>
-          <Gender compact />
-        </div>
-        <p class="muted">Версія {BUILD}</p>
+        <p class="muted version">Версія {BUILD}</p>
       </main>
     </>
   );

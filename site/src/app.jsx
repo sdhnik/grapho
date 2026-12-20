@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { hasToken } from './gh.js';
 import { loadSnapshot, refresh } from './data.js';
 import { flush, loadQueue } from './queue.js';
-import { useHash, useStore } from './hooks.js';
+import { local, useHash, useStore } from './hooks.js';
 import { Icon, Logo } from './icons.jsx';
 import { Home } from './screens/home.jsx';
 import { Write } from './screens/write.jsx';
@@ -77,7 +77,8 @@ export function App() {
   // сторінки без меню
   if (r.name === 'blank') return <Blank code={r.q.get('code')} />;
   if (r.name === 'connect') return <Connect q={r.q} />;
-  if (!hasToken() || r.name === 'start') return <FirstRun />;
+  // перший запуск, поки не пройдено; письмо й надсилання діагностики працюють і під час нього
+  if (!hasToken() || r.name === 'start' || (!local('firstrun', null) && !['write', 'sent'].includes(r.name))) return <FirstRun />;
 
   let screen;
   switch (r.name) {

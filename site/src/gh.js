@@ -34,6 +34,13 @@ function setGh(v) {
 export const hasToken = () => !!getGh().token;
 export const forgetToken = () => setGh(null);
 
+function inYear() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 export function tokenDaysLeft() {
   const e = getGh().expires;
   if (!e) return null;
@@ -91,7 +98,10 @@ export async function verifyToken(token, expires) {
   if (r.status === 401) throw new Error('Токен недійсний або прострочений');
   if (r.status === 403 || r.status === 404) throw new Error('Токен не має права на запис: потрібен Contents → Read and write');
   if (r.status !== 409 && r.status !== 422) throw new Error(`Не вдалося перевірити запис: ${r.status}`);
-  setGh({ token, expires: expires || null, ok: new Date().toISOString() });
+  // Термін дії: з заголовка GitHub, якщо браузер його бачить, інакше рік мінус день (так радимо створювати).
+  const h = r.headers.get('github-authentication-token-expiration');
+  const fromHeader = h && /^\d{4}-\d{2}-\d{2}/.test(h) ? h.slice(0, 10) : null;
+  setGh({ token, expires: expires || fromHeader || inYear(), ok: new Date().toISOString() });
   return true;
 }
 

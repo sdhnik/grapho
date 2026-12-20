@@ -41,6 +41,8 @@ export function refresh() {
       }
       await Promise.all(jobs);
       snap = { tree, files, at: new Date().toISOString(), error: null };
+      const sch = files['state/profile.json']?.data?.schedule;
+      if (sch && sch.writing) localStorage.setItem('grapho.schedule', JSON.stringify(sch));
       kvSet('snapshot', snap).catch(() => {});
     } catch (e) {
       console.warn('оновлення', e);
