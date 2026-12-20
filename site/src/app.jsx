@@ -1,0 +1,96 @@
+import { useEffect } from 'preact/hooks';
+import { hasToken } from './gh.js';
+import { loadSnapshot, refresh } from './data.js';
+import { flush, loadQueue } from './queue.js';
+import { useHash, useStore } from './hooks.js';
+import { Icon, Logo } from './icons.jsx';
+import { Home } from './screens/home.jsx';
+import { Write } from './screens/write.jsx';
+import { Sent } from './screens/sent.jsx';
+import { Feedback } from './screens/feedback.jsx';
+import { Practice } from './screens/practice.jsx';
+import { Options } from './screens/options.jsx';
+import { Blank } from './screens/blank.jsx';
+import { FirstRun, Connect } from './screens/firstrun.jsx';
+import { Later } from './screens/later.jsx';
+
+const NAV = [
+  ['#/', 'home', 'Головна'],
+  ['#/practice', 'practice', 'Практика'],
+  ['#/progress', 'progress', 'Прогрес'],
+  ['#/cards', 'cards', 'Картки'],
+  ['#/options', 'options', 'Опції'],
+];
+
+function Nav({ hash }) {
+  const top = '#/' + (hash.slice(2).split(/[/?]/)[0] || '');
+  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback'].includes(top) : top === h);
+  return (
+    <nav class="nav" aria-label="Розділи">
+      <div class="brand"><Logo size={34} /> Γράφω</div>
+      {NAV.map(([h, icon, label]) => (
+        <a href={h} aria-current={active(h) ? 'page' : undefined}>
+          <Icon name={icon} />
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function route(hash) {
+  const [path, query = ''] = hash.slice(1).split('?');
+  const q = new URLSearchParams(query);
+  const parts = path.split('/').filter(Boolean);
+  return { name: parts[0] || 'home', arg: parts[1] ? decodeURIComponent(parts[1]) : null, q };
+}
+
+export function App() {
+  useStore();
+  const hash = useHash();
+  const r = route(hash);
+
+  useEffect(() => {
+    loadSnapshot();
+    loadQueue().then(() => flush());
+    refresh();
+    const vis = () => {
+      if (document.visibilityState === 'visible') {
+        refresh();
+        flush();
+      }
+    };
+    const online = () => flush();
+    document.addEventListener('visibilitychange', vis);
+    addEventListener('online', online);
+    const t = setInterval(() => document.visibilityState === 'visible' && refresh(), 120000);
+    return () => {
+      document.removeEventListener('visibilitychange', vis);
+      removeEventListener('online', online);
+      clearInterval(t);
+    };
+  }, []);
+
+  // сторінки без меню
+  if (r.name === 'blank') return <Blank code={r.q.get('code')} />;
+  if (r.name === 'connect') return <Connect q={r.q} />;
+  if (!hasToken() || r.name === 'start') return <FirstRun />;
+
+  let screen;
+  switch (r.name) {
+    case 'write': screen = <Write id={r.arg} />; break;
+    case 'sent': screen = <Sent id={r.arg} />; break;
+    case 'feedback': screen = <Feedback id={r.arg} />; break;
+    case 'practice': screen = <Practice />; break;
+    case 'options': screen = <Options />; break;
+    case 'progress': screen = <Later title="Прогрес" text="Прогноз на іспит, графік, головні помилки й медалі з'являться, коли назбирається кілька відгуків." />; break;
+    case 'cards': screen = <Later title="Картки" text="Колоди «З моїх листів» і «Формули» з'являться в одному з найближчих оновлень. Картки збиратимуться з ваших відгуків уже зараз." />; break;
+    default: screen = <Home />;
+  }
+  return (
+    <div class="shell">
+      <Nav hash={hash} />
+      <div>{screen}</div>
+    </div>
+  );
+}
