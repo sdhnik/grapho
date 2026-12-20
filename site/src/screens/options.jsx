@@ -245,7 +245,7 @@ function Sync() {
         onClick={() => setOpen(!open)}
         last
       >
-        <div class="orow-edit">
+        <div class="orow-edit half">
           {!isPhone() && <button class="btn outline sm" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
           <button class="btn outline sm" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
         </div>
