@@ -13,6 +13,7 @@ import { stripAccents } from '../greek.js';
 // Текст, який учень бачить: для «постав наголоси» без наголосів
 const shown = (t) => (t.kind === 'accents' ? stripAccents(t.source_text) : t.source_text);
 
+const LABEL = { copy: 'Текст для переписування', accents: 'Текст без наголосів', diagnostic: 'Текст-зразок' };
 const HINT = {
   copy: 'Перепиши текст від руки, літера в літеру, з усіма наголосами.',
   accents: 'Перепиши текст на бланку від руки й постав наголоси. У кожному слові з двох і більше складів наголос є завжди.',
@@ -120,6 +121,8 @@ export function Write({ id }) {
         <div class="write-grid">
           <div>
             <p class="lead">{task.instructions_uk || HINT[task.kind] || ''}</p>
+            <div class="source-card">
+            <div class="source-label">{LABEL[task.kind] || 'Текст'}</div>
             <div class="source" lang="el">{shown(task)}</div>
             <div class="chips">
               {task.kind === 'accents' && <span class="chip accent">{acc.count} наголосів</span>}
@@ -131,8 +134,10 @@ export function Write({ id }) {
               )}
             </div>
             {showTr && <p class="sub" style={{ marginTop: 0 }}>{task.translation_uk}</p>}
+            </div>
           </div>
-          <div>
+          <div class="write-panel">
+            <p class="panel-intro">{task.instructions_uk || HINT[task.kind] || ''}</p>
             <div class="steps">
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span><div><b>{task.kind === 'accents' ? 'Перепиши з наголосами' : 'Перепиши від руки'}</b><div class="d">Без поспіху й без таймера. Пиши кожне слово повністю{task.kind === 'accents' ? ' й одразу став наголос' : ', літера в літеру'}.</div></div></div>
@@ -159,11 +164,12 @@ export function Write({ id }) {
                 </>
               ) : (
                 <>
-                  <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Бланк</a>
+                  <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} /><span class="ph">Бланк</span><span class="pc">Роздрукувати бланк</span></a>
                   <button class="btn" onClick={() => input.current.click()} disabled={busy}><Icon name="camera" size={18} />{busy ? 'Обробляю…' : 'Фото рукопису'}</button>
                 </>
               )}
             </div>
+            {!isPhone() && !pages.length && <p class="panel-note">Фото зручніше робити телефоном: відкрий це завдання там. На ПК можна вибрати готовий файл.</p>}
           </div>
         </div>
       </main>

@@ -18,6 +18,26 @@ function currentStep() {
   return s || null;
 }
 
+const DAYN = { 1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт', 6: 'Сб', 0: 'Нд' };
+// Розклад тижня для картки «Цей тиждень» на ПК
+function WeekPlan() {
+  const s = schedule();
+  const today = new Date().getDay();
+  const lessons = s.lessons.map((d) => DAYN[d]).join(', ');
+  const rows = [[lessons, 'урок · картки 3 хв', s.lessons.includes(today)]];
+  const order = (d) => (+d + 6) % 7;
+  for (const d of Object.keys(s.writing).sort((a, b) => order(a) - order(b))) rows.push([`${DAYN[d]}, ${s.writing[d]}`, 'текст від руки', +d === today]);
+  const rest = [1, 2, 3, 4, 5, 6, 0].filter((d) => !s.lessons.includes(d) && !(d in s.writing));
+  if (rest.length) rows.push([rest.map((d) => DAYN[d]).join(', '), 'картки', rest.includes(today)]);
+  return (
+    <div class="week-plan">
+      {rows.map(([k, v, cur]) => (
+        <div class={cur ? 'cur' : ''}><span>{k}</span><span>{v}</span></div>
+      ))}
+    </div>
+  );
+}
+
 function Week({ ctx }) {
   const now = new Date();
   const today = isoDate(now);
@@ -51,11 +71,36 @@ function Week({ ctx }) {
         <span><Icon size={13} width={2.4} name="pen" />текст</span>
         <span><Icon size={13} width={2.4} name="check" />готово</span>
       </div>
+      <WeekPlan />
     </>
   );
 }
 
+// «Продовжити»: останній відгук, до якого варто повернутися
+function Continue({ ctx }) {
+  const hero = homeCard(ctx, new Date());
+  const withFb = ctx.tasks.filter((t) => feedbackFor(t.id) && !(hero.kind === 'feedback' && hero.task.id === t.id)).map((t) => ({ t, fb: feedbackFor(t.id) }));
+  if (!withFb.length) return null;
+  const { t, fb } = withFb.sort((a, b) => (a.fb.checked_at || '').localeCompare(b.fb.checked_at || '')).at(-1);
+  const sc = fb.score?.percent !== undefined ? [`${fb.score.percent}`, '%'] : fb.score?.points !== undefined ? [`${fb.score.points}`, `/${fb.score.max}`] : null;
+  return (
+    <div class="cont-card">
+      <div class="cont-k">Відгук{fb.checked_at ? ` · ${fmtDay(fb.checked_at)}` : ''}</div>
+      <div class="cont-row">
+        <div style={{ flex: '1', minWidth: '0' }}>
+          <div class="cont-t">{taskTitle(t)}</div>
+          {sc && <div class="muted">{sc.join('')}</div>}
+        </div>
+        {sc && <div class="cont-score">{sc[0]}<small>{sc[1]}</small></div>}
+      </div>
+      <a class="btn dark" href={`#/feedback/${t.id}`}>Відкрити відгук</a>
+    </div>
+  );
+}
+
 const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+
+const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
 
 function TaskHero({ task, when, primary = true }) {
   return (
@@ -63,10 +108,13 @@ function TaskHero({ task, when, primary = true }) {
       <div class="when">{when}</div>
       <h2>{taskTitle(task)}</h2>
       <div class="tags">{tags(task)}</div>
+      <div class="hero-chips">{tagList(task).map((x) => <span>{x}</span>)}</div>
+      <div class="hero-actions">
       <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
       <div class="row2">
         <a class="btn outline" href={task.kind === 'diagnostic' ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
         <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
+      </div>
       </div>
     </div>
   );
@@ -84,7 +132,8 @@ function MainCard({ ctx }) {
         <div class="when">Відгук готовий{fb?.checked_at ? ` · ${fmtDay(fb.checked_at)}, ${fmtTime(fb.checked_at)}` : ''}</div>
         <h2>{taskTitle(c.task)}</h2>
         {sc && <div class="tags">{sc}</div>}
-        <a class="btn" href={`#/feedback/${c.task.id}`}>Відкрити відгук</a>
+        {sc && <div class="hero-chips"><span>{sc}</span></div>}
+        <div class="hero-actions"><a class="btn" href={`#/feedback/${c.task.id}`}>Відкрити відгук</a></div>
       </div>
     );
   }
@@ -159,10 +208,17 @@ export function Home() {
           <div class="hello" lang="el">{greeting()}!</div>
           <div class="date">{fmtLong(now)}{step ? ` · Крок ${step.n}` : ''}</div>
         </div>
+        <span class="top-chip">{daysToExam()} днів до іспиту</span>
       </div>
       <SyncNote />
-      {loading ? <div class="card muted">Завантажую завдання…</div> : <MainCard ctx={ctx} />}
-      <Week ctx={ctx} />
+      <div class="home-grid">
+        <div class="home-hero">{loading ? <div class="card muted">Завантажую завдання…</div> : <MainCard ctx={ctx} />}</div>
+        <div class="week-card">
+          <div class="sec-label">Цей тиждень</div>
+          <Week ctx={ctx} />
+        </div>
+      </div>
+      <div class="home-bottom"><Continue ctx={ctx} /></div>
     </main>
   );
 }
