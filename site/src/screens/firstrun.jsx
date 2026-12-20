@@ -373,7 +373,7 @@ function PhoneFirstRun({ done, current, rerender }) {
                 <Kinds />
                 <div class="fr-btns col">
                   <button class="btn" onClick={allow}><Icon name="bell" size={18} />Дозволити сповіщення</button>
-                  <button class="btn secondary" onClick={() => { mark('notify', 'later'); rerender(); }}>Пізніше</button>
+                  <button class="btn outline" onClick={() => { mark('notify', 'later'); rerender(); }}>Пізніше</button>
                 </div>
               </>
             )}

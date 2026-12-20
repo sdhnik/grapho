@@ -484,3 +484,5 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 /* картки поруч: кнопки притиснуті донизу й стоять на одному рівні */
 .ptask .btn, .cont-card .btn, .hero-actions { margin-top: auto; }
 .ptasks { align-items: stretch; }
+.fr-btns.col .btn { flex: none; }
+.fr-card.current .btn.outline { background: #fff; } .fr-card.current .btn.outline:hover { background: var(--line); }
