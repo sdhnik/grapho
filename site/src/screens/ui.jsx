@@ -1,8 +1,8 @@
-import { Icon, Logo } from '../icons.jsx';
+import { Icon } from '../icons.jsx';
 import { data } from '../data.js';
 import { queueState, queued } from '../queue.js';
 
-export function Header({ title, back, brand, right, cls }) {
+export function Header({ title, meta, back, right, cls }) {
   return (
     <header class={`header${cls ? ' ' + cls : ''}`}>
       {back && (
@@ -10,14 +10,10 @@ export function Header({ title, back, brand, right, cls }) {
           <Icon name="back" />
         </a>
       )}
-      {brand ? (
-        <>
-          <Logo size={36} />
-          <span class="wordmark" style={{ flex: 1 }}>Γράφω</span>
-        </>
-      ) : (
+      <div class="titles">
         <h1>{title}</h1>
-      )}
+        {meta && <div class="meta">{meta}</div>}
+      </div>
       {right}
     </header>
   );
@@ -61,7 +57,13 @@ export function taskTitle(t) {
   if (!t) return 'Завдання';
   if (t.title_uk) return t.title_uk;
   if (t.kind === 'diagnostic') return 'Діагностика почерку';
-  if (t.kind === 'accents') return 'Перепиши й постав наголоси';
+  if (t.kind === 'accents') return 'Перепиши й розстав наголоси';
   if (t.kind === 'copy') return 'Перепиши від руки';
   return 'Завдання';
 }
+
+const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+const DAYS_FULL = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота'];
+export const fmtLong = (d) => `${DAYS_FULL[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+export const KIND_META = { copy: 'від руки', accents: 'від руки', diagnostic: 'від руки · перевірка почерку' };
+export const taskMeta = (t) => (t.kind === 'diagnostic' ? 'перед стартом · від руки' : `крок ${t.step ?? 1} · від руки`);

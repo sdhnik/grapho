@@ -18,7 +18,7 @@ export function Options() {
   const s = schedule();
   return (
     <>
-      <Header title="Опції" />
+      <Header title="Опції" cls="page" />
       <main class="main">
         <div class="card">
           <h2>Синхронізація</h2>
@@ -27,7 +27,7 @@ export function Options() {
             {queued().length ? ` Чекає надсилання: ${queued().length}.` : ''}
           </p>
           {d.error && <p class="error">{d.error.msg}</p>}
-          <p class="sub">Перевірка текстів: щогодини з 8:00 до 21:00.</p>
+          <p class="sub">Перевірка текстів: у дні письма щогодини з 8:05 до 21:05, в інші дні о 8:05 і 20:05.</p>
           <button class="btn secondary" onClick={() => { refresh(); flush(); }}>Синхронізувати зараз</button>
         </div>
         <div class="card">

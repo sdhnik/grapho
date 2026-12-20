@@ -5,6 +5,7 @@ export function groupKind(group = '') {
   const g = group.toLowerCase();
   if (g.startsWith('наголос')) return 'accent';
   if (g.startsWith('лексика')) return 'vocab';
+  if (g.startsWith('правопис')) return 'spelling';
   return 'grammar';
 }
 

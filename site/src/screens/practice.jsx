@@ -30,7 +30,7 @@ export function Practice() {
   };
   return (
     <>
-      <Header title="Практика" />
+      <Header title="Практика" cls="page" />
       <main class="main">
         <SyncNote />
         <div class="card">

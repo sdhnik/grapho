@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Header, taskTitle } from './ui.jsx';
+import { Header, fmtDay, fmtTime, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { feedbackFor, pagesOf, taskById } from '../data.js';
 import { blobImage } from '../gh.js';
-import { marks } from '../marks.js';
+import { groupKind, marks } from '../marks.js';
 
-const CLS = { accent: 'm-accent', vocab: 'm-vocab', grammar: 'm-grammar' };
+const CLS = { accent: 'm-accent', vocab: 'm-vocab', grammar: 'm-grammar', spelling: 'm-spelling', unsure: 'm-unsure' };
+const NAMES = { accent: 'наголос', spelling: 'правопис', grammar: 'граматика', vocab: 'лексика' };
+const DOT = { accent: '#E0A21B', spelling: '#1D5FA8', grammar: '#C4302B', vocab: '#7A3FB0' };
 
 // Розшифровка з підсвіткою правок. Текст виводиться як текст, не як HTML.
 function Transcript({ fb }) {
   const parts = marks(fb.transcript || '', fb.corrections || [], (fb.uncertain || []).map((u) => u.word));
   return (
     <div class="transcript" lang="el">
-      {parts.map((p) => (p.kind ? <span class={p.kind === 'unsure' ? 'm-unsure' : CLS[p.kind]} title={p.title}>{p.text}</span> : p.text))}
+      {parts.map((p) => (p.kind ? <mark class={CLS[p.kind]} title={p.title}>{p.text}</mark> : p.text))}
     </div>
   );
 }
@@ -44,15 +46,23 @@ function Photo({ page, i }) {
   );
 }
 
-function Score({ s }) {
-  if (!s) return null;
-  if (s.percent !== undefined)
-    return (
-      <div class="score"><b>{s.percent}%</b><span>правильних слів · {s.correct_words} з {s.total_words}</span></div>
-    );
-  if (s.points !== undefined)
-    return <div class="score"><b>{s.points}</b><span>з {s.max}</span></div>;
-  return null;
+function ScoreCard({ fb, counts }) {
+  const s = fb.score || {};
+  const big = s.percent !== undefined ? <>{s.percent}<small>%</small></> : s.points !== undefined ? <>{s.points}<small>/{s.max}</small></> : '—';
+  return (
+    <div class="scorecard">
+      <div>
+        <div class="big">{big}</div>
+        <div class="cap">{s.percent !== undefined ? 'слів правильно' : 'бал'}</div>
+      </div>
+      <div class="rows">
+        {s.total_words !== undefined && <div><span>Слів без помилок</span><span>{s.correct_words} з {s.total_words}</span></div>}
+        {Object.entries(counts).map(([k, n]) => <div><span>{NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}</span><span>{n} {n === 1 ? 'помилка' : n < 5 ? 'помилки' : 'помилок'}</span></div>)}
+        {!Object.keys(counts).length && <div><span>Помилок</span><span>немає</span></div>}
+      </div>
+      {fb.summary_uk && <p>{fb.summary_uk}</p>}
+    </div>
+  );
 }
 
 export function Feedback({ id }) {
@@ -72,15 +82,16 @@ export function Feedback({ id }) {
   const pages = pagesOf(id);
   const diag = task?.kind === 'diagnostic';
   const cc = fb.content_card;
+  const counts = {};
+  for (const c of fb.corrections || []) {
+    const k = groupKind(c.group);
+    counts[k] = (counts[k] || 0) + 1;
+  }
   return (
     <>
-      <Header title={taskTitle(task)} back="#/" />
+      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}`} back="#/" />
       <main class="main">
-        <div class="hero">
-          <div class="kicker">{diag ? 'Діагностика' : 'Відгук'}</div>
-          <Score s={fb.score} />
-          {fb.summary_uk && <p style={{ marginTop: '10px' }}>{fb.summary_uk}</p>}
-        </div>
+        <ScoreCard fb={fb} counts={counts} />
 
         {cc && (cc.length || cc.note || cc.missing_points?.length > 0) && (
           <div class="card">
@@ -98,10 +109,8 @@ export function Feedback({ id }) {
           {pages.length > 0 && <div class="thumbs">{pages.map((p, i) => <Photo page={p} i={i} />)}</div>}
           <Transcript fb={fb} />
           <div class="legend">
-            <span class="m-grammar">граматика й правопис</span>
-            <span class="m-accent">наголос</span>
-            <span class="m-vocab">лексика</span>
-            {(fb.uncertain || []).length > 0 && <span class="m-unsure">нерозбірливо</span>}
+            {Object.entries(counts).map(([k, n]) => <span><i style={{ background: DOT[k] }} />{NAMES[k]} {n}</span>)}
+            {(fb.uncertain || []).length > 0 && <span><i style={{ background: '#9AA3A6' }} />нерозбірливо {fb.uncertain.length}</span>}
           </div>
         </div>
 
@@ -110,7 +119,7 @@ export function Feedback({ id }) {
             <h2>Головне виправити</h2>
             {fb.cards.map((c) => (
               <div class="fix">
-                <div class="group">{c.group}</div>
+                <div class="group">{c.group[0].toUpperCase() + c.group.slice(1)}</div>
                 <div class="pair" lang="el"><s>{c.wrote}</s> → <ins>{c.correct}</ins></div>
                 {c.rule_uk && <div class="sub small">{c.rule_uk}</div>}
               </div>

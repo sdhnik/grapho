@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Header, SyncNote, taskTitle } from './ui.jsx';
+import { Header, SyncNote, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { taskById } from '../data.js';
@@ -15,7 +15,7 @@ const shown = (t) => (t.kind === 'accents' ? stripAccents(t.source_text) : t.sou
 
 const HINT = {
   copy: 'Перепиши текст від руки, літера в літеру, з усіма наголосами.',
-  accents: 'Тут наголоси прибрано. Перепиши текст від руки й постав наголоси там, де вони потрібні.',
+  accents: 'Перепиши текст на бланку від руки й постав наголоси. У кожному слові з двох і більше складів наголос є завжди.',
   diagnostic: 'Роздрукуй бланк D-01 (текст уже на ньому), перепиши текст від руки під ним і сфотографуй увесь аркуш.',
 };
 
@@ -111,63 +111,70 @@ export function Write({ id }) {
     }
   }
 
+  const acc = accentStats(task.source_text || '');
   return (
     <>
-      <Header title={taskTitle(task)} back="#/" />
+      <Header title={taskTitle(task)} meta={taskMeta(task)} back="#/" />
       <main class="main">
         <SyncNote />
         <div class="write-grid">
           <div>
-            <div class="card">
-              <div class="row" style={{ justifyContent: 'space-between' }}>
-                <span class="pill">Крок {task.step ?? 1} · від руки</span>
-                {task.translation_uk && (
-                  <button class="btn ghost" onClick={() => setShowTr(!showTr)} aria-expanded={showTr}>
-                    <Icon name="translate" size={20} /> Переклад
-                  </button>
-                )}
-              </div>
-              <p class="sub">{task.instructions_uk || HINT[task.kind] || ''}</p>
-              <div class="source" lang="el">{shown(task)}</div>
-              {showTr && <p class="sub" style={{ marginTop: '12px' }}>{task.translation_uk}</p>}
+            <p class="lead">{task.instructions_uk || HINT[task.kind] || ''}</p>
+            <div class="source" lang="el">{shown(task)}</div>
+            <div class="chips">
+              {task.kind === 'accents' && <span class="chip accent">{acc.count} наголосів</span>}
+              {task.kind === 'accents' && acc.none.length > 0 && <span class="chip" lang="el">{acc.none.slice(0, 4).join(', ')} без наголосу</span>}
+              {task.translation_uk && (
+                <button class="chip" style={{ border: 0 }} onClick={() => setShowTr(!showTr)} aria-expanded={showTr}>
+                  <Icon name="translate" size={16} /> {showTr ? 'Сховати переклад' : 'Переклад'}
+                </button>
+              )}
             </div>
+            {showTr && <p class="sub" style={{ marginTop: 0 }}>{task.translation_uk}</p>}
           </div>
           <div>
-            <div class="card">
-              <div class="steps3">
-                <div><b>1</b>{diag ? 'Бланк D-01' : 'Бланк або аркуш у лінію'}</div>
-                <div><b>2</b>Пишеш від руки</div>
-                <div><b>3</b>Фото всього аркуша</div>
+            <div class="steps">
+              <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>
+              <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span><div><b>{task.kind === 'accents' ? 'Перепиши з наголосами' : 'Перепиши від руки'}</b><div class="d">Без поспіху й без таймера. Пиши кожне слово повністю{task.kind === 'accents' ? ' й одразу став наголос' : ', літера в літеру'}.</div></div></div>
+              <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '3'}</span><div><b>Сфотографуй</b><div class="d">Увесь аркуш рівно, при денному світлі. Можна кілька сторінок.</div></div></div>
+            </div>
+            {pages.length > 0 && (
+              <div class="thumbs">
+                {pages.map((p, i) => (
+                  <div class="thumb">
+                    <img src={p.url} alt={`Сторінка ${i + 1}`} />
+                    <span class="n">{i + 1}</span>
+                    <button onClick={() => remove(i)} aria-label={`Прибрати сторінку ${i + 1}`}><Icon name="trash" size={18} /></button>
+                  </div>
+                ))}
               </div>
-              <div class="row">
-                <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener">
-                  <Icon name="print" size={20} /> Бланк
-                </a>
-                <button class="btn secondary" onClick={() => input.current.click()} disabled={busy}>
-                  <Icon name="camera" size={20} /> {pages.length ? 'Ще сторінка' : 'Фото рукопису'}
-                </button>
-                <input ref={input} type="file" accept="image/*" capture="environment" multiple hidden onChange={addFiles} />
-              </div>
-              <p class="muted">Фотографуй при денному світлі, аркуш рівно й повністю в кадрі. Можна кілька сторінок.</p>
-              {pages.length > 0 && (
-                <div class="thumbs">
-                  {pages.map((p, i) => (
-                    <div class="thumb">
-                      <img src={p.url} alt={`Сторінка ${i + 1}`} />
-                      <span class="n">{i + 1}</span>
-                      <button onClick={() => remove(i)} aria-label={`Прибрати сторінку ${i + 1}`}><Icon name="trash" size={18} /></button>
-                    </div>
-                  ))}
-                </div>
+            )}
+            {err && <p class="error">{err}</p>}
+            <input ref={input} type="file" accept="image/*" capture="environment" multiple hidden onChange={addFiles} />
+            <div class="actionbar">
+              {pages.length ? (
+                <>
+                  <button class="btn secondary" onClick={() => input.current.click()} disabled={busy}><Icon name="camera" size={18} />Ще фото</button>
+                  <button class="btn" onClick={send} disabled={busy}><Icon name="send" size={18} />{busy ? 'Хвилинку…' : 'Надіслати'}</button>
+                </>
+              ) : (
+                <>
+                  <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Бланк</a>
+                  <button class="btn" onClick={() => input.current.click()} disabled={busy}><Icon name="camera" size={18} />{busy ? 'Обробляю…' : 'Фото рукопису'}</button>
+                </>
               )}
-              {err && <p class="error">{err}</p>}
-              <button class="btn block" onClick={send} disabled={busy || !pages.length}>
-                <Icon name="send" size={20} /> {busy ? 'Хвилинку…' : 'Надіслати на перевірку'}
-              </button>
             </div>
           </div>
         </div>
       </main>
     </>
   );
+}
+
+// Скільки слів з наголосом і які слова без нього (для підказки в «постав наголоси»)
+export function accentStats(text) {
+  const words = (text.normalize('NFC').match(/[\p{L}]+/gu) || []);
+  const has = (w) => /[άέήίόύώΐΰΆΈΉΊΌΎΏ]/.test(w);
+  const none = [...new Set(words.filter((w) => !has(w) && w.length > 1).map((w) => w.toLowerCase()))];
+  return { count: words.filter(has).length, none };
 }

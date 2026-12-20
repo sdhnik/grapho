@@ -1,24 +1,31 @@
-import { Header, SyncNote, fmtDay, fmtTime, taskTitle } from './ui.jsx';
-import { Icon } from '../icons.jsx';
+import { SyncNote, fmtDay, fmtLong, fmtTime, taskTitle } from './ui.jsx';
+import { Icon, Logo } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { homeCard, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
-import { data, program } from '../data.js';
+import { data, feedbackFor, program } from '../data.js';
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const EXAM = new Date(2027, 4, 11);
+const daysToExam = () => Math.ceil((EXAM - new Date(new Date().toDateString())) / 86400000);
+
+// Поточний крок за програмою (дати кроків — крайні терміни)
+function currentStep() {
+  const p = program();
+  const today = isoDate(new Date());
+  const s = (p?.steps || []).find((x) => today <= x.until);
+  return s || null;
+}
 
 function Week({ ctx }) {
   const now = new Date();
   const today = isoDate(now);
   const s = schedule();
   const start = program()?.start || '2026-12-21';
-  // дні, коли щось надіслано
-  const sentDays = new Set(
-    ctx.tasks.map((t) => sentAt(t.id, ctx)).filter(Boolean).map((iso) => isoDate(new Date(iso)))
-  );
+  const sentDays = new Set(ctx.tasks.map((t) => sentAt(t.id, ctx)).filter(Boolean).map((iso) => isoDate(new Date(iso))));
   return (
-    <div class="card">
+    <>
       <div class="week" role="list" aria-label="Цей тиждень">
         {weekOf(now).map((d, i) => {
           const iso = isoDate(d);
@@ -26,16 +33,40 @@ function Week({ ctx }) {
           const lesson = isLessonDay(d, s);
           const done = sentDays.has(iso);
           const missed = writing && !done && iso < today && iso >= start;
-          const tip = done ? 'Написано' : missed ? 'Пропущено, тема переходить далі' : writing ? `Письмо о ${s.writing[d.getDay()]}` : lesson ? 'Урок з викладачем' : 'Вільний день';
+          const isToday = iso === today;
+          const tip = done ? 'Текст написано' : missed ? 'Пропущено, тема переходить далі' : writing ? `Текст о ${s.writing[d.getDay()]}` : lesson ? 'Урок з викладачем' : 'Картки, 3 хв';
+          const cls = done ? 'done' : missed ? 'missed' : isToday ? 'today' : writing && iso > today ? 'planned' : '';
           return (
-            <div role="listitem" class={`day${iso === today ? ' today' : ''}${done ? ' done' : ''}${missed ? ' missed' : ''}`} title={tip} aria-label={`${WD[i]}: ${tip}`}>
-              {WD[i]}
-              <span class="dot">
-                <Icon size={18} name={done ? 'check' : missed ? 'cross' : writing ? 'pen' : lesson ? 'book' : 'clock'} />
-              </span>
+            <div role="listitem" class={`day ${cls}`} title={tip} aria-label={`${WD[i]} ${d.getDate()}: ${tip}`}>
+              <span class="wd">{WD[i]}</span>
+              <span class="n">{d.getDate()}</span>
+              <Icon size={14} width={2.4} name={done ? 'check' : missed ? 'cross' : writing ? 'pen' : lesson ? 'lesson' : 'cards'} />
             </div>
           );
         })}
+      </div>
+      <div class="legend-week">
+        <span><Icon size={13} width={2.4} name="lesson" />урок</span>
+        <span><Icon size={13} width={2.4} name="cards" />картки</span>
+        <span><Icon size={13} width={2.4} name="pen" />текст</span>
+        <span><Icon size={13} width={2.4} name="check" />готово</span>
+      </div>
+    </>
+  );
+}
+
+const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+
+function TaskHero({ task, when, primary = true }) {
+  return (
+    <div class="hero">
+      <div class="when">{when}</div>
+      <h2>{taskTitle(task)}</h2>
+      <div class="tags">{tags(task)}</div>
+      <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
+      <div class="row2">
+        <a class="btn outline" href={task.kind === 'diagnostic' ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
+        <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
       </div>
     </div>
   );
@@ -44,54 +75,40 @@ function Week({ ctx }) {
 function MainCard({ ctx }) {
   const now = new Date();
   const c = homeCard(ctx, now);
-  if (c.kind === 'feedback')
+  const exam = `${daysToExam()} днів до іспиту`;
+  if (c.kind === 'feedback') {
+    const fb = feedbackFor(c.task.id);
+    const sc = fb?.score?.percent !== undefined ? `${fb.score.percent}%` : fb?.score?.points !== undefined ? `${fb.score.points}/${fb.score.max}` : '';
     return (
       <div class="hero">
-        <div class="kicker">Відгук готовий</div>
+        <div class="when">Відгук готовий{fb?.checked_at ? ` · ${fmtDay(fb.checked_at)}, ${fmtTime(fb.checked_at)}` : ''}</div>
         <h2>{taskTitle(c.task)}</h2>
-        <p>Подивись, що вийшло добре і що виправити.</p>
+        {sc && <div class="tags">{sc}</div>}
         <a class="btn" href={`#/feedback/${c.task.id}`}>Відкрити відгук</a>
       </div>
     );
-  if (c.kind === 'diagnostic')
-    return (
-      <div class="hero">
-        <div class="kicker">Перед стартом</div>
-        <h2>Діагностика почерку</h2>
-        <p>Перепиши короткий текст від руки й сфотографуй. Це 5–10 хвилин, не оцінка: так перевірка навчиться читати твій почерк.</p>
-        <a class="btn" href={`#/write/${c.task.id}`}>Почати</a>
-      </div>
-    );
+  }
+  if (c.kind === 'diagnostic') return <TaskHero task={c.task} when={`Перед стартом · ${exam}`} />;
   if (c.kind === 'task') {
     const writing = isWritingDay(now);
-    const lesson = isLessonDay(now);
+    const s = schedule();
+    const when = writing
+      ? `Сьогодні о ${s.writing[now.getDay()]} · ${exam}`
+      : isLessonDay(now)
+        ? `Сьогодні урок з викладачем · завдання на найближчий день письма`
+        : `Наступне завдання · ${exam}`;
     return (
       <>
         {c.waiting && <Waiting ctx={ctx} task={c.waiting} />}
-        <div class="hero">
-          <div class="kicker">{writing ? 'Завдання дня' : 'Наступне завдання'}</div>
-          <h2>{taskTitle(c.task)}</h2>
-          <p>
-            {writing
-              ? `Крок ${c.task.step}. Від руки, приблизно ${c.task.minutes || 15} хв.`
-              : lesson
-                ? 'Сьогодні урок з викладачем. Завдання чекає на день письма, але можна й наперед.'
-                : 'Сьогодні вільний день. Можна написати наперед.'}
-          </p>
-          <a class={`btn${writing ? '' : ' secondary'}`} href={`#/write/${c.task.id}`}>{writing ? 'Почати' : 'Відкрити'}</a>
-        </div>
+        <TaskHero task={c.task} when={when} primary={writing} />
       </>
     );
   }
   if (c.kind === 'waiting' || c.kind === 'delayed') return <Waiting ctx={ctx} task={c.task} hero />;
-  const last = Object.values(data().files)
-    .map((f) => f.data?.checked_at)
-    .filter(Boolean)
-    .sort()
-    .at(-1);
+  const last = Object.values(data().files).map((f) => f.data?.checked_at).filter(Boolean).sort().at(-1);
   return (
     <div class="hero">
-      <div class="kicker">Усе зроблено</div>
+      <div class="when">{exam}</div>
       <h2>Нових завдань немає</h2>
       <p>Нові завдання з’являться після наступної перевірки{last ? `; остання була ${fmtDay(last)} о ${fmtTime(last)}` : ''}.</p>
     </div>
@@ -101,26 +118,29 @@ function MainCard({ ctx }) {
 function Waiting({ ctx, task, hero }) {
   const at = sentAt(task.id, ctx);
   const st = taskState(task.id, ctx);
-  const c = homeCard({ ...ctx, tasks: [task] });
-  const delayed = c.kind === 'delayed';
+  const delayed = homeCard({ ...ctx, tasks: [task] }).kind === 'delayed';
   const text =
     st === 'queued'
       ? 'Чекає інтернету, надішлю сам.'
       : delayed
         ? 'Перевірка затримується. Відгук прийде на одній з наступних перевірок, нічого робити не треба.'
-        : `Надіслано ${at ? `о ${fmtTime(at)}` : ''}. Відгук прийде приблизно о ${hhmm(nextCheck(at ? new Date(at) : new Date()))}.`;
+        : `Відгук приблизно о ${hhmm(nextCheck(at ? new Date(at) : new Date()))}.`;
   if (hero)
     return (
       <div class="hero">
-        <div class="kicker">{delayed ? 'Затримка' : 'На перевірці'}</div>
+        <div class="when">{delayed ? 'Перевірка затримується' : `Надіслано${at ? ` о ${fmtTime(at)}` : ''}`}</div>
         <h2>{taskTitle(task)}</h2>
         <p>{text}</p>
       </div>
     );
   return (
-    <div class="card row" style={{ flexWrap: 'nowrap' }}>
+    <div class="notice">
+      <div style={{ flex: 1 }}>
+        <div class="k">{delayed ? 'Затримка' : 'На перевірці'}</div>
+        <div class="t">{taskTitle(task)}</div>
+        <div class="muted">{text}</div>
+      </div>
       <Icon name="clock" />
-      <div class="small"><b>{taskTitle(task)}</b> — {text}</div>
     </div>
   );
 }
@@ -129,15 +149,20 @@ export function Home() {
   useStore();
   const ctx = statusCtx();
   const loading = !data().at && !ctx.tasks.length;
+  const step = currentStep();
+  const now = new Date();
   return (
-    <>
-      <Header brand cls="home-head" />
-      <main class="main">
-        <div class="greet">{greeting()}!</div>
-        <SyncNote />
-        {loading ? <div class="card muted">Завантажую завдання…</div> : <MainCard ctx={ctx} />}
-        <Week ctx={ctx} />
-      </main>
-    </>
+    <main class="main home">
+      <div class="home-top">
+        <Logo size={44} />
+        <div class="titles">
+          <div class="hello" lang="el">{greeting()}!</div>
+          <div class="date">{fmtLong(now)}{step ? ` · Крок ${step.n}` : ''}</div>
+        </div>
+      </div>
+      <SyncNote />
+      {loading ? <div class="card muted">Завантажую завдання…</div> : <MainCard ctx={ctx} />}
+      <Week ctx={ctx} />
+    </main>
   );
 }

@@ -16,26 +16,32 @@ export function Sent({ id }) {
   const delayed = isDelayed(at);
   return (
     <>
-      <Header title={taskTitle(task)} back="#/" />
+      <Header title="" back="#/" />
       <main class="main">
         <SyncNote />
-        <div class="hero">
-          <div class="row" style={{ gap: '12px' }}>
-            <span class="dot" style={{ width: '44px', height: '44px', borderRadius: '14px', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={st === 'queued' ? 'clock' : 'check'} />
-            </span>
-            <h2 style={{ margin: 0 }}>{st === 'queued' ? 'Збережено, чекає інтернету' : 'Надіслано'}</h2>
-          </div>
-          <p style={{ marginTop: '12px' }}>
-            {st === 'queued'
-              ? 'Текст і фото лежать на цьому пристрої. Надішлю, щойно з’явиться інтернет.'
-              : delayed
-                ? 'Перевірка затримується. Відгук прийде на одній з наступних перевірок, нічого робити не треба.'
-                : `${at ? `Надіслано о ${fmtTime(at)}. ` : ''}Відгук прийде приблизно о ${hhmm(nextCheck(at ? new Date(at) : new Date()))}.`}
-          </p>
-          <a class="btn secondary" href="#/">На Головну</a>
+        <div class="sent-ok">
+          <span class="tick"><Icon name={st === 'queued' ? 'clock' : 'check'} size={34} width={2.6} /></span>
+          <h2>{st === 'queued' ? 'Збережено' : 'Надіслано'}</h2>
+          <div class="muted">{taskTitle(task)}{task?.words ? ` · ${task.words} слів` : ''}{at ? ` · ${fmtTime(at)}` : ''}</div>
         </div>
+        <div class="notice">
+          <Icon name="clock" />
+          <div style={{ flex: 1 }}>
+            <div class="t">
+              {st === 'queued' ? 'Чекає інтернету' : delayed ? 'Перевірка затримується' : `Відгук ${sameDay(at) ? 'сьогодні ' : ''}о ${hhmm(nextCheck(at ? new Date(at) : new Date()))}`}
+            </div>
+            <div class="muted">
+              {st === 'queued' ? 'Текст і фото лежать на цьому пристрої. Надішлю, щойно з’явиться інтернет.' : delayed ? 'Відгук прийде на одній з наступних перевірок, нічого робити не треба.' : 'Відгук з’явиться на Головній, щойно Claude перевірить текст.'}
+            </div>
+          </div>
+        </div>
+        <a class="btn block" href="#/">На головну</a>
       </main>
     </>
   );
 }
+
+const sameDay = (at) => {
+  const n = nextCheck(at ? new Date(at) : new Date());
+  return n && n.toDateString() === new Date().toDateString();
+};
