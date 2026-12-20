@@ -181,7 +181,7 @@ export function FirstRun() {
             <h2>Телефон</h2>
             <p class="sub">Фото рукописів робитимеш телефоном. Відскануй цей код, щоб підключити його тим самим токеном.</p>
             <PhoneQr onDone={next} />
-            <button class="btn ghost" onClick={next}>Пізніше</button>
+            <button class="btn outline" onClick={next}>Пізніше</button>
           </div>
         )}
         {step === 'layout' && (

@@ -97,7 +97,19 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .hero .btn.outline { border-color: #3A4144; color: #E6ECEC; }
 .btn.ghost { background: transparent; color: var(--accent-ink); padding: 0 8px; height: 40px; }
 .btn.block { width: 100%; }
+.btn { cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.btn:hover { background: #17A394; }
+.btn.secondary:hover { background: var(--line); }
+.btn.dark:hover { background: #2A3033; }
+.btn.outline:hover { background: var(--card); border-color: #9AA3A6; }
+.card .btn.outline:hover { background: #fff; }
+.hero .btn.outline:hover { background: #22282B; border-color: #5B6468; }
+.btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .btn:disabled { opacity: .45; cursor: default; }
+.btn:disabled:hover { background: var(--accent); }
+.btn.secondary:disabled:hover { background: var(--card); }
+.btn.outline:disabled:hover { background: transparent; border-color: #CBD2D3; }
+@media (min-width: 900px) { .nav a:hover:not([aria-current='page']) { background: var(--card); color: var(--ink); } }
 .actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: #fff; border-top: 1px solid var(--line); display: flex; gap: 10px; padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); }
 .actionbar > * { flex: 1; }
 @media (min-width: 900px) { .actionbar { position: static; border: 0; padding: 4px 0 0; background: none; } }
@@ -194,15 +206,17 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .blank-page .sample { font-size: 15pt; line-height: 1.7; margin: 0 6mm 8mm; white-space: pre-wrap; }
 .blank-page .lines { margin: 0 6mm; }
 .blank-page .lines div { height: 11mm; border-bottom: 0.4mm solid #9AA; }
-.print-bar { max-width: 210mm; margin: 12px auto; display: flex; gap: 10px; padding: 0 12px; }
+.blank-wrap { background: #DDE3E2; min-height: 100vh; padding: 12px 0 20px; }
+.print-bar { max-width: 210mm; margin: 0 auto 12px; display: flex; gap: 10px; padding: 0 12px; }
 @media print {
   @page { size: A4; margin: 0; }
   body { background: #fff; }
   .print-bar, .nav, .header { display: none !important; }
   .blank-page { margin: 0; }
+  .blank-wrap { background: #fff; padding: 0; min-height: 0; }
 }
 @media screen and (max-width: 820px) { .blank-page { transform-origin: top left; zoom: .45; } }
 @media (min-width: 900px) { .home-head .logo, .home-head .wordmark { display: none; } .home-head::before { content: 'Головна'; font-size: 22px; font-weight: 800; } }
 .header.page h1 { font-size: 24px; } @media (min-width: 900px) { .header.page h1 { font-size: 28px; } }
 .card .source { background: #fff; }
-@media (min-width: 900px) { .main.home { max-width: 880px; margin: 0; } }
+@media (min-width: 900px) { .main.home { max-width: 880px; margin: 0 auto; } }

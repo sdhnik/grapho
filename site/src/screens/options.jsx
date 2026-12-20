@@ -28,7 +28,7 @@ export function Options() {
           </p>
           {d.error && <p class="error">{d.error.msg}</p>}
           <p class="sub">Перевірка текстів: у дні письма щогодини з 8:05 до 21:05, в інші дні о 8:05 і 20:05.</p>
-          <button class="btn secondary" onClick={() => { refresh(); flush(); }}>Синхронізувати зараз</button>
+          <button class="btn outline" onClick={() => { refresh(); flush(); }}>Синхронізувати зараз</button>
         </div>
         <div class="card">
           <h2>Токен GitHub</h2>
@@ -38,8 +38,8 @@ export function Options() {
             {gh.ok ? ` Перевірено ${fmtDay(gh.ok)}.` : ''}
           </p>
           <div class="row">
-            {!isPhone() && <button class="btn secondary" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
-            <button class="btn ghost" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
+            {!isPhone() && <button class="btn outline" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
+            <button class="btn outline" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
           </div>
           {qr && <PhoneQr onDone={() => setQr(false)} />}
         </div>
