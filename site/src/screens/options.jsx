@@ -64,10 +64,12 @@ function Toggle({ title, sub, on, onChange }) {
 function Banner({ icon, title, sub, tone = 'ok', children }) {
   return (
     <div class={`obanner ${tone}`}>
-      <Icon name={icon} size={18} />
-      <div style={{ flex: '1' }}>
-        <div class="obanner-title">{title}</div>
-        {sub && <div class="obanner-sub">{sub}</div>}
+      <div class="obanner-row">
+        <Icon name={icon} size={18} />
+        <div style={{ flex: '1' }}>
+          <div class="obanner-title">{title}</div>
+          {sub && <div class="obanner-sub">{sub}</div>}
+        </div>
       </div>
       {children}
     </div>
@@ -162,7 +164,7 @@ function Reminders() {
   else
     banner = (
       <Banner tone="warn" icon="bell" title="Сповіщення не дозволено" sub={perm === 'denied' ? 'дозволь у налаштуваннях Chrome для цього сайту' : 'без дозволу нагадування не прийдуть'}>
-        {perm === 'default' && <button class="btn sm" onClick={ask}>Дозволити</button>}
+        {perm === 'default' && <button class="btn sm obanner-btn" onClick={ask}>Дозволити сповіщення</button>}
       </Banner>
     );
   return (

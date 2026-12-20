@@ -257,7 +257,7 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .olink { display: flex; align-items: center; gap: 8px; height: 48px; font-size: 14px; font-weight: 700; color: var(--accent-ink); background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
 .olink:hover { color: #075E56; }
-.obanner { display: flex; align-items: center; gap: 10px; background: var(--accent-soft); color: var(--accent-deep); border-radius: 16px; padding: 10px 12px; margin: 4px 0 6px; }
+.obanner { display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); color: var(--accent-deep); border-radius: 16px; padding: 10px 12px; margin: 4px 0 6px; }
 .obanner-title { font-size: 14px; font-weight: 800; }
 .obanner-sub { font-size: 12px; font-weight: 600; color: #2F6B64; }
 .obanner.warn { background: var(--amber-soft); color: var(--amber); }
@@ -491,3 +491,7 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .btn:focus-visible, .toggle:focus-visible { position: relative; z-index: 2; }
 .scan-cam { align-self: center; border-color: #3A4144; color: #E6ECEC; }
 .scan-cam:hover { background: #22282B; border-color: #5B6468; }
+/* Банер: текст на всю ширину, кнопка окремим рядком у тоні банера */
+.obanner-row { display: flex; align-items: center; gap: 10px; }
+.obanner-btn { width: 100%; height: 40px; background: #fff; color: var(--amber); border: 1.5px solid currentColor; font-weight: 800; }
+.obanner-btn:hover { background: #FFF8EA; color: var(--amber); }
