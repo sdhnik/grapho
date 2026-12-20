@@ -43,7 +43,7 @@ export function Practice() {
         </div>
         <div class="card row" style={{ justifyContent: 'space-between' }}>
           <div><b>Бланк для письма</b><div class="muted">Лінії й мітки по кутах; підійде й аркуш у лінію.</div></div>
-          <a class="btn secondary" href="#/blank" target="_blank" rel="noopener">Відкрити</a>
+          <a class="btn outline" href="#/blank" target="_blank" rel="noopener">Відкрити</a>
         </div>
         <p class="muted">Читання й симуляції з’являться в наступних оновленнях.</p>
       </main>

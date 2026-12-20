@@ -8,7 +8,7 @@ export function Blank({ code }) {
   const sample = task?.source_text;
   const lines = sample ? 16 : 22;
   return (
-    <div style={{ background: '#DDE3E2', minHeight: '100vh', paddingBottom: '20px' }}>
+    <div class="blank-wrap">
       <div class="print-bar">
         <button class="btn" onClick={() => print()}>Друкувати</button>
         <a class="btn secondary" href="#/" onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>Назад</a>
