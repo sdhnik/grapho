@@ -497,3 +497,5 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .obanner-btn:hover { background: #FFF8EA; color: var(--amber); }
 .orow-edit.half > .btn { flex: 0 0 calc(50% - 5px); }
 .orow-edit.half > .btn:only-child { flex-basis: 100%; }
+/* Відкритий рядок: лінія не під заголовком, а під усім блоком (кнопки, QR) */
+.orow.open { border-bottom: 0; }
