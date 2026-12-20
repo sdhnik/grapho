@@ -10,6 +10,12 @@ export function Header({ title, meta, back, right, cls }) {
           <Icon name="back" />
         </a>
       )}
+      {back && (
+        <a class="back-text" href={back}>
+          <Icon name="back" size={16} />
+          {back === '#/' ? 'Головна' : 'Назад'}
+        </a>
+      )}
       <div class="titles">
         <h1>{title}</h1>
         {meta && <div class="meta">{meta}</div>}
