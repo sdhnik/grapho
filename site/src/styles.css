@@ -469,3 +469,13 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
   .write-panel .actionbar .btn.secondary:hover { background: var(--card); }
   .ph { display: none; } .pc { display: inline; }
 }
+
+/* розкладка: поле й інструкції */
+.fr-num-body .token-input { flex: none; }
+.token-input.big { height: 56px; font-family: inherit; font-size: 22px; font-weight: 600; color: var(--ink); border-radius: 14px; }
+.os-tabs { display: inline-flex; gap: 4px; background: var(--card); border-radius: 999px; padding: 4px; align-self: flex-start; }
+.os-tabs button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink-2); height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer; }
+.os-tabs button:hover { color: var(--ink); }
+.os-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.os-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; color: #3E474B; display: flex; flex-direction: column; gap: 4px; }
+.fr-narrow.wide { max-width: 720px; }

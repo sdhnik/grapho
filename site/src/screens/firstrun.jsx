@@ -218,27 +218,64 @@ function Scanner({ onClose, onDone }) {
   );
 }
 
-// ---- грецька розкладка (ПК) ----
+// ---- грецька розкладка (ПК): перевірка + як додати на Windows, macOS, Linux ----
+const OS_HELP = {
+  win: {
+    name: 'Windows',
+    add: ['Параметри → Час і мова → Мова й регіон.', '«Додати мову» → знайди «Грецька» (Ελληνικά) → Далі → Установити. Мовний пакет не потрібен, вистачить клавіатури.', 'Перемикання розкладки: Win + Пробіл або Alt + Shift.'],
+    keys: 'Наголос: клавіша ; (там, де українська «ж»), потім голосна: ; α → ά. Діерезис: Shift + ;, потім ι → ϊ. Кінцева ς — клавіша W.',
+  },
+  mac: {
+    name: 'macOS',
+    add: ['Системні параметри → Клавіатура → Джерела введення → Редагувати.', 'Натисни «+» → Грецька → «Грецька» → Додати.', 'Перемикання розкладки: Control + Пробіл або клавіша 🌐.'],
+    keys: 'Наголос: клавіша ; (там, де українська «ж»), потім голосна: ; α → ά. Діерезис: Shift + ;, потім ι → ϊ. Кінцева ς — клавіша W.',
+  },
+  linux: {
+    name: 'Linux',
+    add: ['GNOME (Ubuntu, Fedora): Налаштування → Клавіатура → Джерела введення → «+» → Грецька.', 'KDE: Системні параметри → Клавіатура → Розкладки → Додати → Greek.', 'Перемикання розкладки: Super + Пробіл (GNOME) або комбінація, яку задаси в KDE.'],
+    keys: 'Наголос: клавіша ; (там, де українська «ж»), потім голосна: ; α → ά. Діерезис: Shift + ;, потім ι → ϊ. Кінцева ς — клавіша W.',
+  },
+};
+const detectOs = () => {
+  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '').toLowerCase();
+  return p.includes('mac') ? 'mac' : p.includes('linux') || p.includes('x11') ? 'linux' : 'win';
+};
+
 function Layout() {
   const [v, setV] = useState('');
+  const [os, setOs] = useState(detectOs);
   const greek = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(v);
   const accent = /[άέήίόύώ]/.test(v.normalize('NFC'));
+  const h = OS_HELP[os];
   return (
-    <section class="fr-box">
-      <div class="fr-num-row">
-        <span class="fr-num">1</span>
-        <div class="fr-num-body">
-          <div class="fr-num-title">Набери слово з наголосом</div>
-          <div class="fr-text">
-            Перемкни розкладку на грецьку й набери <b lang="el">καλημέρα</b>. Наголос у Windows: клавіша <b>;</b>, потім літера.
+    <>
+      <section class="fr-box">
+        <div class="fr-num-row">
+          <span class="fr-num">1</span>
+          <div class="fr-num-body">
+            <div class="fr-num-title">Додай грецьку розкладку</div>
+            <div class="os-tabs" role="tablist">
+              {Object.entries(OS_HELP).map(([k, x]) => (
+                <button role="tab" aria-selected={os === k} class={os === k ? 'on' : ''} onClick={() => setOs(k)}>{x.name}</button>
+              ))}
+            </div>
+            <ol class="os-steps">{h.add.map((x) => <li>{x}</li>)}</ol>
+            <div class="fr-text">Якщо грецька вже є, просто перейди до перевірки.</div>
           </div>
-          <input class="token-input" value={v} onInput={(e) => setV(e.target.value)} lang="el" spellcheck={false} autocomplete="off" aria-label="Перевірка розкладки" placeholder="καλημέρα" />
-          {v && greek && accent && <div class="fr-ok"><Icon name="check" size={16} width={3} />Усе працює: грецька розкладка й наголоси</div>}
-          {v && greek && !accent && <div class="fr-warn">Грецька є, бракує наголосу. Натисни ; і потім α.</div>}
-          {v && !greek && <div class="fr-warn">Це не грецька розкладка. Додай її: Параметри → Час і мова → Мова й регіон → Додати мову → Ελληνικά.</div>}
         </div>
-      </div>
-    </section>
+        <div class="fr-num-row">
+          <span class="fr-num">2</span>
+          <div class="fr-num-body">
+            <div class="fr-num-title">Набери слово з наголосом</div>
+            <div class="fr-text">Перемкни розкладку на грецьку й набери <b lang="el">καλημέρα</b>. {h.keys}</div>
+            <input class="token-input big" value={v} onInput={(e) => setV(e.target.value)} lang="el" spellcheck={false} autocomplete="off" aria-label="Перевірка розкладки" placeholder="καλημέρα" />
+            {v && greek && accent && <div class="fr-ok"><Icon name="check" size={16} width={3} />Усе працює: грецька розкладка й наголоси</div>}
+            {v && greek && !accent && <div class="fr-warn">Грецька є, бракує наголосу. Натисни ; і потім голосну.</div>}
+            {v && !greek && <div class="fr-warn">Це не грецька розкладка. Перемкни її або додай за кроком 1.</div>}
+          </div>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -399,7 +436,7 @@ function PcFirstRun({ done, current, rerender }) {
   } else if (step === 'layout') {
     title = 'Грецька розкладка';
     sub = 'Ранні тексти й картки ти набиратимеш на ПК. Перевіримо, що грецька розкладка є й наголоси ставляться.';
-    body = <div class="fr-narrow"><Layout /></div>;
+    body = <div class="fr-narrow wide"><Layout /></div>;
     primary = <button class="btn" onClick={() => { mark('layout'); go(); }}>Далі: діагностика почерку</button>;
   } else {
     body = (
