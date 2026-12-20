@@ -486,3 +486,8 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .ptasks { align-items: stretch; }
 .fr-btns.col .btn { flex: none; }
 .fr-card.current .btn.outline { background: #fff; } .fr-card.current .btn.outline:hover { background: var(--line); }
+/* QR у центрі; фокус кнопки завжди поверх сусідів (QR, карток) */
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
+.btn:focus-visible, .toggle:focus-visible { position: relative; z-index: 2; }
+.scan-cam { align-self: center; border-color: #3A4144; color: #E6ECEC; }
+.scan-cam:hover { background: #22282B; border-color: #5B6468; }
