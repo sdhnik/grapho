@@ -499,3 +499,6 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .orow-edit.half > .btn:only-child { flex-basis: 100%; }
 /* Відкритий рядок: лінія не під заголовком, а під усім блоком (кнопки, QR) */
 .orow.open { border-bottom: 0; }
+/* Привітання й дата як заголовок і підзаголовок інших сторінок */
+.home-top .titles { display: flex; flex-direction: column; gap: 2px; }
+.home-top .date { font-size: 14px; }
