@@ -1,0 +1,45 @@
+// Стан завдань і Головної: чисті функції над знімком даних, черги й локальних позначок.
+import { nextCheck } from './schedule.js';
+
+// Стан одного завдання.
+//   open — ще не надіслано; queued — чекає інтернету; sent — у репозиторії, відгуку ще немає;
+//   feedback — відгук готовий.
+export function taskState(id, { textFor, feedbackFor, queuedIds, sentLocal }) {
+  if (feedbackFor(id)) return 'feedback';
+  if (queuedIds.includes(id)) return 'queued';
+  if (textFor(id) || sentLocal[id]) return 'sent';
+  return 'open';
+}
+
+// Час надсилання: з text.json або локальної позначки.
+export const sentAt = (id, { textFor, sentLocal }) => textFor(id)?.submitted_at || sentLocal[id] || null;
+
+// Чи затримується перевірка: минула година після очікуваної перевірки, а відгуку немає.
+export function isDelayed(submitted, now = new Date()) {
+  if (!submitted) return false;
+  const due = nextCheck(new Date(submitted));
+  return now - due > 60 * 60 * 1000;
+}
+
+// Що показати в головній картці.
+export function homeCard(ctx, now = new Date()) {
+  const { tasks, seenFeedback } = ctx;
+  const diag = tasks.find((t) => t.kind === 'diagnostic');
+  const lessons = tasks.filter((t) => t.kind !== 'diagnostic');
+  const st = (t) => taskState(t.id, ctx);
+
+  // свіжий непереглянутий відгук важливіший за все
+  const fresh = tasks.find((t) => st(t) === 'feedback' && !seenFeedback[t.id]);
+  if (fresh) return { kind: 'feedback', task: fresh };
+
+  if (diag && st(diag) === 'open') return { kind: 'diagnostic', task: diag };
+
+  const waiting = tasks.find((t) => st(t) === 'sent' || st(t) === 'queued');
+  const next = lessons.find((t) => st(t) === 'open');
+  if (next) return { kind: 'task', task: next, waiting };
+  if (waiting) {
+    const at = sentAt(waiting.id, ctx);
+    return { kind: isDelayed(at, now) ? 'delayed' : 'waiting', task: waiting, at };
+  }
+  return { kind: 'empty' };
+}

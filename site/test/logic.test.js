@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { bare, countWords, normalize, sameAnswer, stripAccents } from '../src/greek.js';
+import { marks } from '../src/marks.js';
+import { homeCard, isDelayed, taskState } from '../src/status.js';
+import { nextCheck, weekOf, greeting } from '../src/schedule.js';
+import { fitSize } from '../src/photo.js';
+
+describe('greek', () => {
+  it('нормалізує два коди наголосу, апострофи й грецький знак питання', () => {
+    expect(normalize('ά')).toBe('ά'); // oxia → tonos
+    expect(normalize('α\u0301')).toBe('ά');
+    expect(sameAnswer('σ’ αγαπώ', "σ' αγαπώ")).toBe(true);
+    expect(normalize('Τι κάνεις\u037E')).toBe('Τι κάνεις;');
+    expect(sameAnswer('τον Μάιο', 'το Μάιο')).toBe(false);
+  });
+  it('рахує слова', () => {
+    expect(countWords('Αγαπητή Ελένη,\nΤι κάνεις; — Καλά!')).toBe(5);
+    expect(countWords('')).toBe(0);
+  });
+  it('знімає наголоси, лишає діерезис', () => {
+    expect(stripAccents('Καλημέρα, τι κάνεις; Ταΐζω')).toBe('Καλημερα, τι κανεις; Ταϊζω');
+  });
+  it('bare знімає розділові знаки по краях', () => {
+    expect(bare('«Ελένη,»')).toBe('Ελένη');
+    expect(bare('[?]')).toBe('[?]');
+  });
+});
+
+describe('marks', () => {
+  it('позначає правки за групами і нерозбірливе', () => {
+    const p = marks('Η Μαρια μένει στι Λεμεσό. Καθε [?]', [
+      { wrote: 'Μαρια', correct: 'Μαρία', group: 'наголос' },
+      { wrote: 'στι', correct: 'στη', group: 'правопис' },
+      { wrote: 'Λεμεσό', correct: 'Λεμεσό', group: 'лексика' },
+    ]);
+    const kinds = p.filter((x) => x.kind).map((x) => [x.text, x.kind]);
+    expect(kinds).toEqual([['Μαρια', 'accent'], ['στι', 'grammar'], ['Λεμεσό.', 'vocab'], ['[?]', 'unsure']]);
+    expect(p.map((x) => x.text).join('')).toBe('Η Μαρια μένει στι Λεμεσό. Καθε [?]');
+  });
+});
+
+describe('schedule', () => {
+  it('наступна перевірка — повна година в межах 8–21', () => {
+    expect(nextCheck(new Date(2026, 11, 24, 15, 32)).getHours()).toBe(16);
+    expect(nextCheck(new Date(2026, 11, 24, 6, 10)).getHours()).toBe(8);
+    const late = nextCheck(new Date(2026, 11, 24, 21, 40));
+    expect([late.getDate(), late.getHours()]).toEqual([25, 8]);
+    const night = nextCheck(new Date(2026, 11, 24, 23, 30));
+    expect([night.getDate(), night.getHours()]).toEqual([25, 8]);
+  });
+  it('тиждень з понеділка', () => {
+    const w = weekOf(new Date(2026, 11, 24));
+    expect(w[0].getDay()).toBe(1);
+    expect(w[0].getDate()).toBe(21);
+    expect(w[6].getDate()).toBe(27);
+  });
+  it('привітання за часом', () => {
+    expect(greeting(new Date(2026, 0, 1, 9))).toBe('Καλημέρα');
+    expect(greeting(new Date(2026, 0, 1, 13))).toBe('Γεια σου');
+    expect(greeting(new Date(2026, 0, 1, 19))).toBe('Καλησπέρα');
+  });
+});
+
+describe('status', () => {
+  const mk = (over = {}) => ({
+    tasks: [
+      { id: 'D-01', kind: 'diagnostic', step: 0 },
+      { id: '2026-12-24-1', kind: 'copy', step: 1 },
+      { id: '2026-12-26-1', kind: 'accents', step: 1 },
+    ],
+    textFor: () => null,
+    feedbackFor: () => null,
+    queuedIds: [],
+    sentLocal: {},
+    seenFeedback: {},
+    ...over,
+  });
+  it('спершу діагностика', () => {
+    expect(homeCard(mk()).kind).toBe('diagnostic');
+  });
+  it('після діагностики — перше незроблене завдання, діагностика на перевірці', () => {
+    const c = homeCard(mk({ sentLocal: { 'D-01': '2026-12-22T10:00:00Z' } }));
+    expect(c.kind).toBe('task');
+    expect(c.task.id).toBe('2026-12-24-1');
+    expect(c.waiting.id).toBe('D-01');
+  });
+  it('свіжий відгук зверху, переглянутий — ні', () => {
+    const fb = { 'D-01': { score: {} } };
+    expect(homeCard(mk({ feedbackFor: (id) => fb[id] })).kind).toBe('feedback');
+    expect(homeCard(mk({ feedbackFor: (id) => fb[id], seenFeedback: { 'D-01': 'x' } })).task.id).toBe('2026-12-24-1');
+  });
+  it('усе надіслано → чекаємо або затримка', () => {
+    const at = '2026-12-24T13:32:00';
+    const sent = { 'D-01': at, '2026-12-24-1': at, '2026-12-26-1': at };
+    expect(homeCard(mk({ sentLocal: sent }), new Date('2026-12-24T14:10:00')).kind).toBe('waiting');
+    expect(homeCard(mk({ sentLocal: sent }), new Date('2026-12-24T15:30:00')).kind).toBe('delayed');
+  });
+  it('нічого нема → empty', () => {
+    expect(homeCard(mk({ tasks: [] })).kind).toBe('empty');
+  });
+  it('черга має пріоритет над локальною позначкою', () => {
+    expect(taskState('x', mk({ queuedIds: ['x'], sentLocal: { x: 1 } }))).toBe('queued');
+  });
+  it('затримка рахується від очікуваної перевірки', () => {
+    expect(isDelayed('2026-12-24T15:32:00', new Date('2026-12-24T16:50:00'))).toBe(false);
+    expect(isDelayed('2026-12-24T15:32:00', new Date('2026-12-24T17:05:00'))).toBe(true);
+  });
+});
+
+describe('photo', () => {
+  it('довга сторона до 2000', () => {
+    expect(fitSize(2252, 4000)).toEqual([1126, 2000]);
+    expect(fitSize(800, 600)).toEqual([800, 600]);
+  });
+});

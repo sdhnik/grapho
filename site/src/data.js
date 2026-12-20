@@ -1,0 +1,77 @@
+// Дані з grapho-data: дерево, завдання, відгуки, тексти. Знімок лежить в IndexedDB, тож застосунок
+// відкривається й без мережі. JSON кешуються за sha і не завантажуються вдруге.
+import { blobJson, getGh, readTree } from './gh.js';
+import { kvGet, kvSet } from './idb.js';
+
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|texts\/[^/]+\/text\.json)$/;
+
+let snap = { tree: {}, files: {}, at: null, error: null };
+const listeners = new Set();
+export const onData = (fn) => (listeners.add(fn), () => listeners.delete(fn));
+const emit = () => listeners.forEach((l) => l());
+export const data = () => snap;
+
+let loaded = null;
+export function loadSnapshot() {
+  if (!loaded)
+    loaded = kvGet('snapshot')
+      .then((s) => {
+        if (s) snap = { ...s, error: null };
+        emit();
+      })
+      .catch(() => {});
+  return loaded;
+}
+
+let running = null;
+export function refresh() {
+  if (running) return running;
+  running = (async () => {
+    await loadSnapshot();
+    if (!getGh().token) return;
+    try {
+      const tree = await readTree();
+      const files = {};
+      const jobs = [];
+      for (const [path, sha] of Object.entries(tree)) {
+        if (!WANT.test(path)) continue;
+        const old = snap.files[path];
+        if (old && old.sha === sha) files[path] = old;
+        else jobs.push(blobJson(sha).then((d) => (files[path] = { sha, data: d })).catch((e) => console.warn(path, e)));
+      }
+      await Promise.all(jobs);
+      snap = { tree, files, at: new Date().toISOString(), error: null };
+      kvSet('snapshot', snap).catch(() => {});
+    } catch (e) {
+      console.warn('оновлення', e);
+      snap = { ...snap, error: { kind: e.kind || 'other', msg: e.message, at: new Date().toISOString() } };
+    } finally {
+      running = null;
+      emit();
+    }
+  })();
+  return running;
+}
+
+// ---- вибірки ----
+const fileData = (path) => snap.files[path]?.data || null;
+export const program = () => fileData('program.json');
+export const profile = () => fileData('state/profile.json');
+export const feedbackFor = (id) => fileData(`feedback/${id}.json`);
+export const textFor = (id) => fileData(`texts/${id}/text.json`);
+export const pagesOf = (id) =>
+  Object.keys(snap.tree)
+    .filter((p) => p.startsWith(`texts/${id}/page-`))
+    .sort((a, b) => parseInt(a.match(/page-(\d+)/)[1]) - parseInt(b.match(/page-(\d+)/)[1]))
+    .map((p) => ({ path: p, sha: snap.tree[p] }));
+
+// Завдання за порядком id (дата + номер); пілотні не показуємо.
+export function tasks() {
+  return Object.entries(snap.files)
+    .filter(([p]) => p.startsWith('tasks/'))
+    .map(([, f]) => f.data)
+    .filter((t) => t && t.id && !t.pilot)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+}
+export const taskById = (id) => fileData(`tasks/${id}.json`);
+export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || null;
