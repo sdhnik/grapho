@@ -347,7 +347,9 @@ const mark = (k, v = true) => setLocal('fr', { ...local('fr', {}), [k]: v });
 
 export function finishFirstRun() {
   setLocal('firstrun', new Date().toISOString());
-  location.hash = '#/';
+  // Якщо адреса вже «#/», hashchange не спрацює — тоді перемальовуємо самі.
+  if (location.hash === '#/' || location.hash === '' || location.hash === '#') dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = '#/';
 }
 
 function StepIcon({ n, state }) {
