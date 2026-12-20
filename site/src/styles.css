@@ -418,16 +418,16 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .pr-grid { display: flex; flex-direction: column; }
 .ptasks { display: flex; flex-direction: column; gap: 12px; }
 .ptask { background: var(--card); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.ptask.main { background: var(--dark); color: #fff; }
+.ptask.ptask-main { background: var(--dark); color: #fff; }
 .ptask h3 { font-size: 18px; font-weight: 800; margin: 0; }
 .ptask-chips { display: flex; gap: 8px; }
 .ptask-chips span { font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; background: #fff; }
-.ptask.main .ptask-chips .c1 { background: var(--accent); color: var(--on-accent); }
-.ptask.main .ptask-chips .c2 { background: #2A3033; color: #E6ECEC; }
+.ptask.ptask-main .ptask-chips .c1 { background: var(--accent); color: var(--on-accent); }
+.ptask.ptask-main .ptask-chips .c2 { background: #2A3033; color: #E6ECEC; }
 .ptask-sub { font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.ptask.main .ptask-sub { color: #C9D3D2; }
+.ptask.ptask-main .ptask-sub { color: #C9D3D2; }
 .ptask .btn { height: 44px; margin-top: 4px; }
-.ptask:not(.main) .btn.outline { background: #fff; }
+.ptask:not(.ptask-main) .btn.outline { background: #fff; }
 .soon { background: var(--card); border-radius: 20px; padding: 14px 16px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .sim-row { border: 1.5px solid var(--line); border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; color: var(--accent-ink); }
 .sim-row .t { font-size: 15px; font-weight: 800; color: var(--ink); }

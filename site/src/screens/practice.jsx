@@ -28,7 +28,7 @@ function when(t) {
 
 function TaskCard({ t, main }) {
   return (
-    <div class={`ptask${main ? ' main' : ''}`}>
+    <div class={`ptask${main ? ' ptask-main' : ''}`}>
       <div class="ptask-chips">
         <span class="c1">{t.kind === 'diagnostic' ? 'Діагностика' : `Крок ${t.step ?? 1}`}</span>
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>

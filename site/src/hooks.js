@@ -15,9 +15,11 @@ export function useStore() {
 
 export function useHash() {
   const [hash, setHash] = useState(location.hash || '#/');
+  const [, setTick] = useState(0);
   useEffect(() => {
     const f = () => {
       setHash(location.hash || '#/');
+      setTick((n) => n + 1); // перемалювати й тоді, коли адреса та сама (кінець першого запуску)
       scrollTo(0, 0);
     };
     addEventListener('hashchange', f);
