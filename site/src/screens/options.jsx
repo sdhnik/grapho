@@ -31,11 +31,11 @@ export function Section({ title, right, children }) {
   );
 }
 
-function Row({ title, sub, value, pill, onClick, open, last, children }) {
+function Row({ title, sub, value, pill, onClick, open, last, lineAfter, children }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <>
-      <Tag class={`orow${last && !open ? ' last' : ''}`} onClick={onClick} aria-expanded={onClick ? !!open : undefined}>
+      <Tag class={`orow${last && !open ? ' last' : ''}${open ? ' open' : ''}`} onClick={onClick} aria-expanded={onClick ? !!open : undefined}>
         <div class="orow-text">
           <div class="orow-title">{title}</div>
           {sub && <div class="orow-sub">{sub}</div>}
@@ -44,7 +44,7 @@ function Row({ title, sub, value, pill, onClick, open, last, children }) {
         {value && <span class="orow-value">{value}</span>}
         {onClick && <span class={`chev${open ? ' open' : ''}`}><Icon name="chev" size={18} /></span>}
       </Tag>
-      {open && <div class={`orow-panel${last ? ' last' : ''}`}>{children}</div>}
+      {open && <div class={`orow-panel${last && !lineAfter ? ' last' : ''}`}>{children}</div>}
     </>
   );
 }
@@ -244,6 +244,7 @@ function Sync() {
         open={open}
         onClick={() => setOpen(!open)}
         last
+        lineAfter
       >
         <div class="orow-edit half">
           {!isPhone() && <button class="btn outline sm" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
