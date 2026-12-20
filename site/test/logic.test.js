@@ -34,19 +34,20 @@ describe('marks', () => {
       { wrote: 'Λεμεσό', correct: 'Λεμεσό', group: 'лексика' },
     ]);
     const kinds = p.filter((x) => x.kind).map((x) => [x.text, x.kind]);
-    expect(kinds).toEqual([['Μαρια', 'accent'], ['στι', 'grammar'], ['Λεμεσό.', 'vocab'], ['[?]', 'unsure']]);
+    expect(kinds).toEqual([['Μαρια', 'accent'], ['στι', 'spelling'], ['Λεμεσό.', 'vocab'], ['[?]', 'unsure']]);
     expect(p.map((x) => x.text).join('')).toBe('Η Μαρια μένει στι Λεμεσό. Καθε [?]');
   });
 });
 
 describe('schedule', () => {
-  it('наступна перевірка — повна година в межах 8–21', () => {
-    expect(nextCheck(new Date(2026, 11, 24, 15, 32)).getHours()).toBe(16);
-    expect(nextCheck(new Date(2026, 11, 24, 6, 10)).getHours()).toBe(8);
-    const late = nextCheck(new Date(2026, 11, 24, 21, 40));
-    expect([late.getDate(), late.getHours()]).toEqual([25, 8]);
-    const night = nextCheck(new Date(2026, 11, 24, 23, 30));
-    expect([night.getDate(), night.getHours()]).toEqual([25, 8]);
+  it('наступна перевірка: у день письма щогодини о :05, в інші дні 8:05 і 20:05', () => {
+    const t = (d) => [d.getDate(), d.getHours(), d.getMinutes()];
+    expect(t(nextCheck(new Date(2026, 11, 24, 15, 32)))).toEqual([24, 16, 5]); // чт
+    expect(t(nextCheck(new Date(2026, 11, 24, 16, 2)))).toEqual([24, 16, 5]);
+    expect(t(nextCheck(new Date(2026, 11, 24, 6, 10)))).toEqual([24, 8, 5]);
+    expect(t(nextCheck(new Date(2026, 11, 24, 21, 40)))).toEqual([25, 8, 5]); // пт: 8:05
+    expect(t(nextCheck(new Date(2026, 11, 25, 9, 0)))).toEqual([25, 20, 5]);
+    expect(t(nextCheck(new Date(2026, 11, 25, 20, 30)))).toEqual([26, 8, 5]); // сб
   });
   it('тиждень з понеділка', () => {
     const w = weekOf(new Date(2026, 11, 24));
@@ -93,7 +94,7 @@ describe('status', () => {
     const at = '2026-12-24T13:32:00';
     const sent = { 'D-01': at, '2026-12-24-1': at, '2026-12-26-1': at };
     expect(homeCard(mk({ sentLocal: sent }), new Date('2026-12-24T14:10:00')).kind).toBe('waiting');
-    expect(homeCard(mk({ sentLocal: sent }), new Date('2026-12-24T15:30:00')).kind).toBe('delayed');
+    expect(homeCard(mk({ sentLocal: sent }), new Date('2026-12-24T15:40:00')).kind).toBe('delayed');
   });
   it('нічого нема → empty', () => {
     expect(homeCard(mk({ tasks: [] })).kind).toBe('empty');
@@ -103,7 +104,7 @@ describe('status', () => {
   });
   it('затримка рахується від очікуваної перевірки', () => {
     expect(isDelayed('2026-12-24T15:32:00', new Date('2026-12-24T16:50:00'))).toBe(false);
-    expect(isDelayed('2026-12-24T15:32:00', new Date('2026-12-24T17:05:00'))).toBe(true);
+    expect(isDelayed('2026-12-24T15:32:00', new Date('2026-12-24T17:10:00'))).toBe(true);
   });
 });
 

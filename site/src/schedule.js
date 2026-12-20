@@ -1,11 +1,15 @@
 // Розклад: дні письма й уроків, час наступної перевірки.
-// Перевірка Claude іде щогодини з 8:00 до 21:00 (за часом Кіпру; телефон і ПК у тому ж поясі).
+// Перевірка Claude (час Кіпру): у дні письма щогодини о :05 з 8:05 до 21:05, в інші дні о 8:05 і 20:05.
+// Дні письма для перевірки зафіксовано в запланованих завданнях (чт, сб, нд), тому тут окрема константа.
 export const DEFAULT_SCHEDULE = {
   writing: { 4: '11:00', 6: '15:00', 0: '15:00' }, // чт, сб, нд
   lessons: [1, 3, 5], // пн, ср, пт
 };
+export const CHECK_MINUTE = 5;
 export const CHECK_FIRST = 8;
 export const CHECK_LAST = 21;
+export const CHECK_DAYS_HOURLY = [4, 6, 0];
+export const CHECK_HOURS_OTHER = [8, 20];
 
 export function schedule() {
   try {
@@ -18,17 +22,23 @@ export function schedule() {
 export const isWritingDay = (d, s = schedule()) => d.getDay() in s.writing;
 export const isLessonDay = (d, s = schedule()) => s.lessons.includes(d.getDay());
 
-// Найближча перевірка після моменту `from` (наступна повна година в межах 8–21).
+// Найближча перевірка після моменту `from`.
+export function checkHours(d) {
+  if (CHECK_DAYS_HOURLY.includes(d.getDay())) return Array.from({ length: CHECK_LAST - CHECK_FIRST + 1 }, (_, i) => CHECK_FIRST + i);
+  return CHECK_HOURS_OTHER;
+}
 export function nextCheck(from = new Date()) {
-  const d = new Date(from);
-  d.setMinutes(0, 0, 0);
-  d.setHours(d.getHours() + 1);
-  if (d.getHours() < CHECK_FIRST) d.setHours(CHECK_FIRST);
-  else if (d.getHours() > CHECK_LAST) {
-    d.setDate(d.getDate() + 1);
-    d.setHours(CHECK_FIRST);
+  const base = new Date(from);
+  for (let add = 0; add < 8; add++) {
+    const day = new Date(base);
+    day.setDate(base.getDate() + add);
+    for (const h of checkHours(day)) {
+      const t = new Date(day);
+      t.setHours(h, CHECK_MINUTE, 0, 0);
+      if (t > base) return t;
+    }
   }
-  return d;
+  return null;
 }
 
 export const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

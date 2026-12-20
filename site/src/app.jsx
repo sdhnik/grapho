@@ -27,12 +27,15 @@ function Nav({ hash }) {
   const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback'].includes(top) : top === h);
   return (
     <nav class="nav" aria-label="Розділи">
-      <div class="brand"><Logo size={34} /> Γράφω</div>
+      <div class="brand"><Logo size={36} /> Γράφω</div>
       {NAV.map(([h, icon, label]) => (
-        <a href={h} aria-current={active(h) ? 'page' : undefined}>
-          <Icon name={icon} />
-          {label}
-        </a>
+        <>
+          {h === '#/options' && <div class="spacer" />}
+          <a href={h} aria-current={active(h) ? 'page' : undefined}>
+            <span class="ico"><Icon name={icon} /></span>
+            {label}
+          </a>
+        </>
       ))}
     </nav>
   );
@@ -87,8 +90,10 @@ export function App() {
     case 'cards': screen = <Later title="Картки" text="Колоди «З моїх листів» і «Формули» з'являться в одному з найближчих оновлень. Картки збиратимуться з ваших відгуків уже зараз." />; break;
     default: screen = <Home />;
   }
+  // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
+  const focus = ['write', 'sent', 'feedback'].includes(r.name);
   return (
-    <div class="shell">
+    <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />
       <div>{screen}</div>
     </div>
