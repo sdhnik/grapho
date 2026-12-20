@@ -1,40 +1,44 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
-import { Header } from './ui.jsx';
-import { Logo } from '../icons.jsx';
+import { Icon, Logo } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { DEVICE, getGh, hasToken, isPhone, verifyToken, writeJson, BUILD } from '../gh.js';
-import { data, profile, refresh } from '../data.js';
+import { data, profile, refresh, textFor } from '../data.js';
+import { queued, sentLocal } from '../queue.js';
+import { BlankSheet } from './blank.jsx';
 
-const inYear = () => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() + 1);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
+// Перший запуск за макетами FirstRun (телефон), FirstRunDesktop, FirstRunScan, FirstRunNotify, FirstRunBlankDesktop.
+const DIAG = 'D-01';
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+const dmy = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
+
+// Запис у state/profile.json зі злиттям.
+export async function saveProfile(patch, message) {
+  if (!hasToken()) return;
+  await writeJson('state/profile.json', { exam: '2027-05-11', ...(profile() || {}), ...patch, updated: new Date().toISOString(), app: BUILD }, `Профіль: ${message}`);
+  refresh();
+}
 
 // ---- звертання (граматичний рід) ----
 export function Gender({ compact, onPick }) {
   useStore();
   const g = profile()?.gender || local('gender', null);
+  const [, force] = useState(0);
   const [err, setErr] = useState(null);
   async function pick(v) {
     setLocal('gender', v);
+    force((x) => x + 1);
     setErr(null);
     onPick?.(v);
-    if (hasToken()) {
-      try {
-        await writeJson('state/profile.json', { ...(profile() || {}), gender: v, exam: '2027-05-11', updated: new Date().toISOString(), app: BUILD }, 'Профіль: звертання');
-        refresh();
-      } catch (e) {
-        setErr('Не вдалося зберегти в репозиторій, спробую пізніше.');
-      }
+    try {
+      await saveProfile({ gender: v }, 'звертання');
+    } catch {
+      setErr('Не вдалося зберегти в репозиторій, спробую пізніше.');
     }
   }
   return (
     <div>
-      {!compact && <p class="sub">Як до тебе звертатися у відгуках? Від цього залежать форми слів, наприклад «готовий» чи «готова».</p>}
-      {compact && <p class="sub">Звертання у відгуках</p>}
+      {!compact && <p class="fr-text">Як до тебе звертатися у відгуках? Від цього залежать форми слів, наприклад «готовий» чи «готова».</p>}
       <div class="choice">
         <button aria-pressed={g === 'm'} onClick={() => pick('m')}>Чоловічий рід</button>
         <button aria-pressed={g === 'f'} onClick={() => pick('f')}>Жіночий рід</button>
@@ -43,6 +47,17 @@ export function Gender({ compact, onPick }) {
     </div>
   );
 }
+
+// ---- пристрої ----
+async function registerDevice() {
+  try {
+    await writeJson(`state/devices/${DEVICE}.json`, { device: DEVICE, kind: isPhone() ? 'phone' : 'pc', connected_at: new Date().toISOString(), app: BUILD }, `Пристрій: ${DEVICE}`);
+  } catch (e) {
+    console.warn('пристрій', e);
+  }
+}
+const phoneFiles = () => Object.entries(data().tree).filter(([p]) => p.startsWith('state/devices/phone-')).map(([p, s]) => p + s);
+const phoneConnected = () => phoneFiles().length > 0;
 
 // ---- QR для телефона: зникає, щойно телефон підключився ----
 export function PhoneQr({ onDone }) {
@@ -53,12 +68,11 @@ export function PhoneQr({ onDone }) {
   const qr = qrcode(0, 'M');
   qr.addData(url);
   qr.make();
-  const phones = () => Object.entries(data().tree).filter(([p]) => p.startsWith('state/devices/phone-')).map(([p, s]) => p + s);
   useEffect(() => {
-    before.current = new Set(phones());
+    before.current = new Set(phoneFiles());
     const t = setInterval(async () => {
       await refresh();
-      if (phones().some((x) => !before.current.has(x))) {
+      if (phoneFiles().some((x) => !before.current.has(x))) {
         setDone(true);
         clearInterval(t);
         setTimeout(() => onDone?.(), 2500);
@@ -66,30 +80,36 @@ export function PhoneQr({ onDone }) {
     }, 4000);
     return () => clearInterval(t);
   }, []);
-  if (done) return <p class="pill" style={{ marginTop: '12px' }}>Телефон підключено</p>;
+  if (done)
+    return (
+      <div class="fr-ok">
+        <Icon name="check" size={16} width={3} />
+        Телефон підключено
+      </div>
+    );
   return (
-    <div style={{ marginTop: '12px' }}>
-      <div class="qr" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) }} />
-      <p class="muted">Відскануй камерою телефона й відкрий посилання в Chrome. QR містить токен: не показуй його іншим. Він зникне, щойно телефон підключиться.</p>
-    </div>
+    <>
+      <div class="qr" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }} />
+      <div class="qr-note">Код містить токен, не показуй його іншим.<br />Зникне, щойно телефон підключиться.</div>
+    </>
   );
 }
 
-// ---- підключення токеном ----
-function TokenForm({ onOk }) {
+// ---- токен: створити й вставити ----
+function TokenSteps({ onOk, compact }) {
   const [token, setToken] = useState('');
-  const [exp, setExp] = useState(inYear());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
+  const gh = getGh();
   async function go(e) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
     try {
-      await verifyToken(token, exp);
+      await verifyToken(token);
       await registerDevice();
       refresh();
-      onOk();
+      onOk?.();
     } catch (x) {
       setErr(x.message);
     } finally {
@@ -97,114 +117,362 @@ function TokenForm({ onOk }) {
     }
   }
   return (
-    <form onSubmit={go}>
-      <ol class="sub small" style={{ paddingLeft: '20px' }}>
-        <li>Відкрий <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">новий fine-grained токен</a> на GitHub.</li>
-        <li>Expiration: 1 рік. Repository access: Only select repositories → <b>grapho-data</b>.</li>
-        <li>Permissions → Repository → Contents: <b>Read and write</b>. Створи й скопіюй токен.</li>
-      </ol>
-      <label class="field"><span>Токен</span><input value={token} onInput={(e) => setToken(e.target.value)} placeholder="github_pat_…" autocomplete="off" spellcheck={false} /></label>
-      <label class="field"><span>Діє до</span><input type="date" value={exp} onInput={(e) => setExp(e.target.value)} /></label>
-      {err && <p class="error">{err}</p>}
-      <button class="btn block" disabled={busy || !token.trim()}>{busy ? 'Перевіряю…' : 'Підключити'}</button>
-    </form>
+    <>
+      <div class="fr-num-row">
+        <span class="fr-num">1</span>
+        <div class="fr-num-body">
+          <div class="fr-num-title">Створи токен на GitHub</div>
+          <div class="fr-text">
+            Fine-grained token · доступ лише до <b>grapho-data</b> · Contents: Read and write · термін 1 рік.
+          </div>
+          <div><a class="btn outline sm" href={TOKEN_URL} target="_blank" rel="noopener">Відкрити GitHub</a></div>
+        </div>
+      </div>
+      <div class="fr-num-row">
+        <span class="fr-num">2</span>
+        <form class="fr-num-body" onSubmit={go}>
+          <div class="fr-num-title">Встав токен</div>
+          <div class="token-row">
+            <input class="token-input" value={token} onInput={(e) => setToken(e.target.value)} placeholder="github_pat_…" autocomplete="off" spellcheck={false} aria-label="Токен" />
+            <button class="btn dark" disabled={busy || !token.trim()}>{busy ? 'Перевіряю…' : 'Перевірити'}</button>
+          </div>
+          {err && <div class="fr-err">{err}</div>}
+          {!err && hasToken() && (
+            <div class="fr-ok">
+              <Icon name="check" size={16} width={3} />
+              Підключено: grapho-data · запис дозволено · діє до {dmy(gh.expires)}
+            </div>
+          )}
+        </form>
+      </div>
+      {!compact && <div class="fr-foot-note line">Токен зберігається лише в цьому браузері й на телефоні. За 14 днів до кінця терміну нагадаємо його оновити в Опціях.</div>}
+    </>
   );
 }
 
-async function registerDevice() {
-  try {
-    await writeJson(`state/devices/${DEVICE}.json`, { device: DEVICE, kind: isPhone() ? 'phone' : 'pc', connected_at: new Date().toISOString(), app: BUILD }, `Пристрій: ${DEVICE}`);
-  } catch (e) {
-    console.warn('пристрій', e);
-  }
+// ---- сканер QR на телефоні (FirstRunScan) ----
+function Scanner({ onClose, onDone }) {
+  const video = useRef(null);
+  const [state, setState] = useState('start'); // start | scan | found | err | nosupport
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let stream;
+    let stop = false;
+    (async () => {
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+        setState('nosupport');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.current.srcObject = stream;
+        await video.current.play();
+        setState('scan');
+        const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        while (!stop) {
+          const codes = await det.detect(video.current).catch(() => []);
+          const hit = codes.map((c) => c.rawValue).find((v) => v.includes('#/connect?'));
+          if (hit) {
+            const q = new URLSearchParams(hit.split('#/connect?')[1]);
+            setState('found');
+            try {
+              await verifyToken(q.get('t'), q.get('e'));
+              await registerDevice();
+              refresh();
+              setMsg(`Знайдено: grapho-data · токен діє до ${dmy(getGh().expires)}`);
+              setTimeout(onDone, 1200);
+            } catch (x) {
+              setState('err');
+              setMsg(x.message);
+            }
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      } catch {
+        setState('err');
+        setMsg('Немає доступу до камери. Дозволь камеру для цього сайту або введи токен.');
+      }
+    })();
+    return () => {
+      stop = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+  return (
+    <div class="scan">
+      <div class="scan-head">
+        <button class="scan-close" onClick={onClose} aria-label="Закрити"><Icon name="cross" size={22} /></button>
+        <h1>Скануй QR-код з ПК</h1>
+      </div>
+      <p class="scan-hint">На ПК: Перший запуск → Підключення → QR праворуч. Або Опції → Токен GitHub → «Підключити телефон».</p>
+      <div class="scan-frame">
+        <video ref={video} playsInline muted />
+        <i class="c tl" /><i class="c tr" /><i class="c bl" /><i class="c br" />
+      </div>
+      {state === 'found' && <div class="scan-ok"><Icon name="check" size={16} width={3} />{msg || 'Перевіряю токен…'}</div>}
+      {state === 'err' && <div class="scan-err">{msg}</div>}
+      {state === 'nosupport' && <div class="scan-err">Цей браузер не сканує QR. Відкрий звичайну камеру телефона, наведи на код і відкрий посилання.</div>}
+      <p class="scan-foot">Код містить твій токен. Не показуй його іншим: щойно телефон підключиться, ПК прибере код з екрана.</p>
+    </div>
+  );
 }
 
-// ---- розкладка (ПК) ----
+// ---- грецька розкладка (ПК) ----
 function Layout() {
   const [v, setV] = useState('');
   const greek = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(v);
   const accent = /[άέήίόύώ]/.test(v.normalize('NFC'));
   return (
-    <div>
-      <p class="sub">Набери слово <b lang="el">καλημέρα</b> з наголосом. Наголос на грецькій розкладці Windows: клавіша <b>;</b>, потім літера.</p>
-      <label class="field"><span>Перевірка</span><input value={v} onInput={(e) => setV(e.target.value)} lang="el" spellcheck={false} autocomplete="off" /></label>
-      {v && (greek ? (accent ? <p class="pill">Усе працює</p> : <p class="pill warn">Грецька є, бракує наголосу</p>) : <p class="pill warn">Це не грецька розкладка. Додай її: Параметри → Час і мова → Мова → Додати мову → Ελληνικά.</p>)}
+    <section class="fr-box">
+      <div class="fr-num-row">
+        <span class="fr-num">1</span>
+        <div class="fr-num-body">
+          <div class="fr-num-title">Набери слово з наголосом</div>
+          <div class="fr-text">
+            Перемкни розкладку на грецьку й набери <b lang="el">καλημέρα</b>. Наголос у Windows: клавіша <b>;</b>, потім літера.
+          </div>
+          <input class="token-input" value={v} onInput={(e) => setV(e.target.value)} lang="el" spellcheck={false} autocomplete="off" aria-label="Перевірка розкладки" placeholder="καλημέρα" />
+          {v && greek && accent && <div class="fr-ok"><Icon name="check" size={16} width={3} />Усе працює: грецька розкладка й наголоси</div>}
+          {v && greek && !accent && <div class="fr-warn">Грецька є, бракує наголосу. Натисни ; і потім α.</div>}
+          {v && !greek && <div class="fr-warn">Це не грецька розкладка. Додай її: Параметри → Час і мова → Мова й регіон → Додати мову → Ελληνικά.</div>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---- стан кроків ----
+const STEPS = [
+  { id: 'gender', title: 'Звертання', done: 'Звертання: обрано' },
+  { id: 'connect', title: 'Підключення' },
+  { id: 'notify', title: 'Сповіщення на телефоні', text: 'Нагадаємо, коли час писати, і скажемо, коли відгук готовий.' },
+  { id: 'layout', title: 'Грецька розкладка', phoneTitle: 'Грецька розкладка на ПК', text: 'Перевіримо на ПК. Якщо розкладки немає, покажемо, як її додати.' },
+  { id: 'diag', title: 'Діагностика почерку', text: 'Роздрукуй бланк: зверху текст-зразок (~40 слів), під ним лінії й мітки по кутах. Перепиши текст від руки й сфотографуй бланк. Мітки допоможуть точніше розпізнати почерк.' },
+];
+
+const diagSent = () => !!(textFor(DIAG) || sentLocal()[DIAG] || queued().some((q) => q.id === DIAG));
+
+function doneMap(phone) {
+  const fr = local('fr', {});
+  return {
+    gender: !!(profile()?.gender || local('gender', null)),
+    connect: hasToken(),
+    notify: !!fr.notify,
+    layout: phone ? true : !!fr.layout, // на телефоні цей крок робиться на ПК
+    diag: !!fr.diag || diagSent(),
+  };
+}
+const mark = (k, v = true) => setLocal('fr', { ...local('fr', {}), [k]: v });
+
+export function finishFirstRun() {
+  setLocal('firstrun', new Date().toISOString());
+  location.hash = '#/';
+}
+
+function StepIcon({ n, state }) {
+  if (state === 'done')
+    return (
+      <span class="fr-dot done">
+        <Icon name="check" size={16} width={3} />
+      </span>
+    );
+  return <span class={`fr-dot ${state}`}>{n}</span>;
+}
+
+const Kinds = () => (
+  <ul class="fr-kinds">
+    <li><Icon name="pen" size={18} /><div><b>Час писати</b><span>у дні письма за розкладом, лише якщо текст ще не надіслано</span></div></li>
+    <li><Icon name="cards" size={18} /><div><b>Картки</b><span>о 19:00, якщо сьогодні ще не повторено</span></div></li>
+    <li><Icon name="check" size={18} /><div><b>Відгук готовий</b><span>одразу після перевірки</span></div></li>
+  </ul>
+);
+
+// ---- телефон ----
+function PhoneFirstRun({ done, current, rerender }) {
+  const [scan, setScan] = useState(false);
+  const [manual, setManual] = useState(false);
+  if (scan) return <Scanner onClose={() => setScan(false)} onDone={() => { setScan(false); rerender(); }} />;
+  async function allow() {
+    try {
+      if (typeof Notification !== 'undefined') await Notification.requestPermission();
+    } catch {}
+    mark('notify', 'asked');
+    rerender();
+  }
+  return (
+    <main class="fr-phone">
+      <div class="fr-phone-head">
+        <Logo size={44} />
+        <h1>Ласкаво просимо</h1>
+      </div>
+      <p class="fr-intro">П’ять кроків перед першим текстом, близько 20 хвилин. Почни на ПК, а телефон підключиш QR-кодом.</p>
+      {STEPS.map((s, i) => {
+        const pcOnly = s.id === 'layout' && !local('fr', {}).layout; // крок для ПК: на телефоні лише опис
+        const state = done[s.id] && !pcOnly ? 'done' : s.id === current ? 'current' : 'todo';
+        const isCur = state === 'current';
+        let text = s.text;
+        if (s.id === 'connect') text = <>Тексти й фото зберігаються у твоєму приватному репозиторії <b>grapho-data</b>. Токен GitHub вводиш один раз на ПК, а телефон отримує його з QR-коду.</>;
+        if (s.id === 'gender') text = isCur ? 'Як до тебе звертатися у відгуках? Від цього залежать форми слів, наприклад «готовий» чи «готова».' : 'Як до тебе звертатися у відгуках.';
+        return (
+          <section class={`fr-card ${state}`}>
+            <div class="fr-card-head">
+              <StepIcon n={i + 1} state={state} />
+              <h2>{state === 'done' ? s.done || s.title : s.phoneTitle || s.title}</h2>
+            </div>
+            {state !== 'done' && <div class="fr-card-text">{text}</div>}
+            {isCur && s.id === 'gender' && <Gender compact onPick={() => setTimeout(rerender, 250)} />}
+            {isCur && s.id === 'connect' && (
+              <>
+                <div class="fr-btns">
+                  <button class="btn" onClick={() => setScan(true)}><Icon name="camera" size={18} />Сканувати QR</button>
+                  <button class="btn outline" onClick={() => setManual(!manual)}>Ввести токен</button>
+                </div>
+                {manual && <div class="fr-manual"><TokenSteps compact onOk={rerender} /></div>}
+              </>
+            )}
+            {isCur && s.id === 'notify' && (
+              <>
+                <Kinds />
+                <div class="fr-btns col">
+                  <button class="btn" onClick={allow}><Icon name="bell" size={18} />Дозволити сповіщення</button>
+                  <button class="btn secondary" onClick={() => { mark('notify', 'later'); rerender(); }}>Пізніше</button>
+                </div>
+              </>
+            )}
+            {isCur && s.id === 'diag' && (
+              <>
+                <div class="fr-btns">
+                  <a class="btn outline" href={`#/blank?code=${DIAG}`}><Icon name="print" size={18} />Бланк</a>
+                  <a class="btn outline" href={`#/write/${DIAG}`}><Icon name="camera" size={18} />Фото бланка</a>
+                </div>
+                <button class="fr-skip" onClick={() => { mark('diag', 'later'); finishFirstRun(); }}>Пропустити поки</button>
+              </>
+            )}
+          </section>
+        );
+      })}
+    </main>
+  );
+}
+
+// ---- ПК ----
+function PcFirstRun({ done, current, rerender }) {
+  const [view, setView] = useState(null); // перегляд уже пройденого кроку
+  const step = view || current;
+  const idx = STEPS.findIndex((s) => s.id === step);
+  const go = () => {
+    setView(null);
+    rerender();
+  };
+  let title, sub, body, footText, primary, secondary;
+  if (step === 'gender') {
+    title = 'Звертання';
+    sub = 'Як до тебе звертатися у відгуках? Від цього залежать форми слів, наприклад «готовий» чи «готова».';
+    body = <div class="fr-narrow"><Gender compact onPick={() => setTimeout(go, 300)} /></div>;
+    primary = <button class="btn" disabled={!done.gender} onClick={go}>Далі: підключення</button>;
+  } else if (step === 'connect') {
+    title = 'Підключення до GitHub';
+    sub = <>Тексти й фото зберігаються у твоєму приватному репозиторії <b>grapho-data</b>. Щоб <span lang="el">Γράφω</span> могла туди записувати, потрібен токен.</>;
+    body = (
+      <div class="fr-connect">
+        <section class="fr-box"><TokenSteps onOk={rerender} /></section>
+        <section class="fr-qr">
+          <div class="fr-num-row">
+            <span class="fr-num">3</span>
+            <div>
+              <div class="fr-num-title">Підключи телефон</div>
+              <div class="fr-text">Відкрий <span lang="el">Γράφω</span> на телефоні й натисни «Сканувати QR».</div>
+            </div>
+          </div>
+          {hasToken() ? <PhoneQr onDone={rerender} /> : <div class="qr-empty">QR-код зʼявиться тут після перевірки токена</div>}
+        </section>
+      </div>
+    );
+    footText = phoneConnected() ? 'Телефон підключено.' : 'Телефон ще не підключено. Це можна зробити й пізніше в Опціях.';
+    primary = <button class="btn" disabled={!hasToken()} onClick={go}>Далі: сповіщення</button>;
+  } else if (step === 'notify') {
+    title = 'Сповіщення на телефоні';
+    sub = 'Сповіщення приходять лише на телефон. Дозвіл попросимо в першому запуску на телефоні, кожне можна вимкнути в Опціях.';
+    body = <section class="fr-box fr-narrow"><Kinds /></section>;
+    primary = <button class="btn" onClick={() => { mark('notify', 'pc'); go(); }}>Далі: грецька розкладка</button>;
+  } else if (step === 'layout') {
+    title = 'Грецька розкладка';
+    sub = 'Ранні тексти й картки ти набиратимеш на ПК. Перевіримо, що грецька розкладка є й наголоси ставляться.';
+    body = <div class="fr-narrow"><Layout /></div>;
+    primary = <button class="btn" onClick={() => { mark('layout'); go(); }}>Далі: діагностика почерку</button>;
+  } else {
+    body = (
+      <div class="fr-diag">
+        <div class="blank-preview" role="img" aria-label="Бланк діагностики: текст-зразок і лінії"><BlankSheet code={DIAG} /></div>
+        <div class="fr-diag-side">
+          <div>
+            <h1 class="fr-title">Діагностика почерку</h1>
+            <p class="fr-sub">Це не завдання й не оцінка. Перевіримо, як читається твій почерк і чи на місці наголоси, приблизно 10 хвилин.</p>
+          </div>
+          <div class="fr-num-row"><span class="fr-num">1</span><div><div class="fr-num-title">Роздрукуй бланк</div><div class="fr-text">Одна сторінка A4: зразок зверху, лінії під ним.</div></div></div>
+          <div class="fr-num-row"><span class="fr-num">2</span><div><div class="fr-num-title">Перепиши текст від руки</div><div class="fr-text">Близько 40 слів. Якщо помилишся, просто закресли.</div></div></div>
+          <div class="fr-num-row"><span class="fr-num">3</span><div><div class="fr-num-title">Сфотографуй бланк телефоном</div><div class="fr-text">Кнопка «Фото бланка» в першому запуску на телефоні. Мітки по кутах допомагають вирівняти фото й точніше розпізнати почерк.</div></div></div>
+          <p class="fr-foot-note line">Немає принтера? Перепиши зразок з екрана на будь-який аркуш у лінію. Розпізнати буде трохи важче.</p>
+        </div>
+      </div>
+    );
+    secondary = <button class="btn secondary" onClick={() => { mark('diag', 'later'); finishFirstRun(); }}>Пропустити поки</button>;
+    primary = (
+      <a class="btn" href={`#/blank?code=${DIAG}`} target="_blank" rel="noopener" onClick={() => { mark('diag', 'printed'); setTimeout(finishFirstRun, 300); }}>
+        <Icon name="print" size={18} />
+        Роздрукувати бланк
+      </a>
+    );
+  }
+  return (
+    <div class="fr-pc">
+      <aside class="fr-aside">
+        <div class="fr-brand"><Logo size={36} /> Γράφω</div>
+        <div class="fr-count">Перший запуск: {idx + 1}/5</div>
+        {STEPS.map((s, i) => {
+          const state = s.id === step ? 'current' : done[s.id] ? 'done' : 'todo';
+          const reachable = done[s.id] || s.id === current;
+          return (
+            <button class={`fr-side ${state}`} disabled={!reachable} onClick={() => setView(s.id === current ? null : s.id)}>
+              <StepIcon n={i + 1} state={state} />
+              {s.id === 'gender' && done.gender ? s.done : s.title}
+            </button>
+          );
+        })}
+      </aside>
+      <main class="fr-main">
+        {title && (
+          <div>
+            <h1 class="fr-title">{title}</h1>
+            <p class="fr-sub">{sub}</p>
+          </div>
+        )}
+        {body}
+        <div class="fr-footer">
+          <span>{footText}</span>
+          <div class="fr-footer-btns">{secondary}{primary}</div>
+        </div>
+      </main>
     </div>
   );
 }
 
 export function FirstRun() {
   useStore();
+  const [, force] = useState(0);
+  const rerender = () => force((x) => x + 1);
   const phone = isPhone();
-  const steps = phone ? ['gender', 'connect', 'done'] : ['gender', 'connect', 'qr', 'layout', 'done'];
-  const [i, setI] = useState(() => (hasToken() ? steps.indexOf(phone ? 'done' : 'qr') : 0));
-  const step = steps[i];
-  const next = () => setI(Math.min(i + 1, steps.length - 1));
-  const g = profile()?.gender || local('gender', null);
-  const finish = () => {
-    setLocal('firstrun', new Date().toISOString());
-    location.hash = '#/';
-  };
-  // токен з'явився (наприклад, після QR в іншій вкладці)
+  const done = doneMap(phone);
+  const current = STEPS.find((s) => !done[s.id])?.id || null;
   useEffect(() => {
-    if (step === 'connect' && hasToken()) next();
-  });
-  return (
-    <>
-      <header class="header"><Logo size={36} /><span class="wordmark" style={{ flex: 1 }}>Γράφω</span><span class="muted">{i + 1} з {steps.length}</span></header>
-      <main class="main" style={{ maxWidth: '560px' }}>
-        {step === 'gender' && (
-          <div class="card">
-            <h2>Вітаю в Γράφω</h2>
-            <Gender onPick={() => setTimeout(next, 250)} />
-            {g && <button class="btn block" style={{ marginTop: '14px' }} onClick={next}>Далі</button>}
-          </div>
-        )}
-        {step === 'connect' && (
-          <div class="card">
-            <h2>Підключення</h2>
-            {phone ? (
-              <>
-                <p class="sub">Відкрий Γράφω на компʼютері, підключи там токен і відскануй QR-код телефоном. Або встав токен тут.</p>
-                <details><summary class="sub" style={{ cursor: 'pointer' }}>Ввести токен вручну</summary><TokenForm onOk={next} /></details>
-              </>
-            ) : (
-              <>
-                <p class="sub">Тексти й фото зберігаються в твоєму приватному репозиторії grapho-data. Потрібен токен GitHub лише з доступом до нього.</p>
-                <TokenForm onOk={next} />
-              </>
-            )}
-          </div>
-        )}
-        {step === 'qr' && (
-          <div class="card">
-            <h2>Телефон</h2>
-            <p class="sub">Фото рукописів робитимеш телефоном. Відскануй цей код, щоб підключити його тим самим токеном.</p>
-            <PhoneQr onDone={next} />
-            <button class="btn outline" onClick={next}>Пізніше</button>
-          </div>
-        )}
-        {step === 'layout' && (
-          <div class="card">
-            <h2>Грецька розкладка</h2>
-            <Layout />
-            <button class="btn block" style={{ marginTop: '10px' }} onClick={next}>Далі</button>
-          </div>
-        )}
-        {step === 'done' && (
-          <div class="card">
-            <h2>Готово</h2>
-            <p class="sub">На Головній чекає діагностика почерку: роздрукуй бланк D-01, перепиши текст від руки й сфотографуй його телефоном.</p>
-            <p class="muted">Сповіщення зʼявляться в одному з наступних оновлень.</p>
-            <button class="btn block" onClick={finish}>На Головну</button>
-          </div>
-        )}
-      </main>
-    </>
-  );
+    if (!current) finishFirstRun();
+  }, [current]);
+  if (!current) return null;
+  return phone ? <PhoneFirstRun done={done} current={current} rerender={rerender} /> : <PcFirstRun done={done} current={current} rerender={rerender} />;
 }
 
-// ---- #/connect?t=…: телефон відкрив посилання з QR ----
+// ---- #/connect?t=…: телефон відкрив посилання з QR звичайною камерою ----
 export function Connect({ q }) {
   const [state, setState] = useState('busy');
   const [err, setErr] = useState(null);
@@ -230,27 +498,23 @@ export function Connect({ q }) {
       });
   }, []);
   return (
-    <>
-      <header class="header"><Logo size={36} /><span class="wordmark" style={{ flex: 1 }}>Γράφω</span></header>
-      <main class="main" style={{ maxWidth: '560px' }}>
-        <div class="card">
-          {state === 'busy' && <h2>Підключаю…</h2>}
-          {state === 'ok' && (
-            <>
-              <h2>Телефон підключено</h2>
-              <p class="sub">Додай Γράφω на головний екран: меню Chrome ⋮ → «Додати на головний екран».</p>
-              <a class="btn block" href={local('firstrun', null) ? '#/' : '#/start'}>Далі</a>
-            </>
-          )}
-          {state === 'err' && (
-            <>
-              <h2>Не вдалося</h2>
-              <p class="error">{err}</p>
-              <a class="btn secondary" href="#/start">Спробувати інакше</a>
-            </>
-          )}
-        </div>
-      </main>
-    </>
+    <main class="fr-phone">
+      <div class="fr-phone-head">
+        <Logo size={44} />
+        <h1>{state === 'busy' ? 'Підключаю…' : state === 'ok' ? 'Телефон підключено' : 'Не вдалося'}</h1>
+      </div>
+      {state === 'ok' && (
+        <section class="fr-card current">
+          <div class="fr-card-text">Додай <span lang="el">Γράφω</span> на головний екран: меню Chrome ⋮ → «Додати на головний екран». Далі продовжуй перший запуск.</div>
+          <a class="btn" href={local('firstrun', null) ? '#/' : '#/start'}>Далі</a>
+        </section>
+      )}
+      {state === 'err' && (
+        <section class="fr-card current">
+          <div class="fr-err">{err}</div>
+          <a class="btn outline" href="#/start">Спробувати інакше</a>
+        </section>
+      )}
+    </main>
   );
 }

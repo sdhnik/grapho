@@ -4,6 +4,7 @@
 export const DEFAULT_SCHEDULE = {
   writing: { 4: '11:00', 6: '15:00', 0: '15:00' }, // чт, сб, нд
   lessons: [1, 3, 5], // пн, ср, пт
+  notes: { 4: 'в офісі', 0: 'довше заняття' },
 };
 export const CHECK_MINUTE = 5;
 export const CHECK_FIRST = 8;
@@ -13,10 +14,17 @@ export const CHECK_HOURS_OTHER = [8, 20];
 
 export function schedule() {
   try {
-    return JSON.parse(localStorage.getItem('grapho.schedule')) || DEFAULT_SCHEDULE;
+    const s = JSON.parse(localStorage.getItem('grapho.schedule'));
+    return s && s.writing ? { ...DEFAULT_SCHEDULE, ...s } : DEFAULT_SCHEDULE;
   } catch {
     return DEFAULT_SCHEDULE;
   }
+}
+// Розклад спільний для ПК і телефона: лежить у state/profile.json, локально копія.
+export function setSchedule(s) {
+  try {
+    localStorage.setItem('grapho.schedule', JSON.stringify(s));
+  } catch {}
 }
 
 export const isWritingDay = (d, s = schedule()) => d.getDay() in s.writing;
