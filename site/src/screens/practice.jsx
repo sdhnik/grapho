@@ -1,8 +1,9 @@
+import { isPhone } from '../gh.js';
 import { SyncNote, fmtDay, fmtLong, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { isLocked, opensText, sentAt, taskState } from '../status.js';
+import { blankHref, isLocked, sentAt, taskState } from '../status.js';
 import { feedbackFor, program } from '../data.js';
 import { isoDate, schedule } from '../schedule.js';
 
@@ -22,7 +23,7 @@ function when(t) {
   const d = new Date(`${t.date}T12:00:00`);
   const time = schedule().writing[d.getDay()];
   if (t.date === today) return `за розкладом: сьогодні${time ? ` о ${time}` : ''}`;
-  if (t.date > today) return `за розкладом: ${DAYS[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}${time ? ` о ${time}` : ''}`;
+  if (t.date > today) return `відкриється: ${DAYS[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}${time ? ` о ${time}` : ''}`;
   return 'пропущено, можна написати зараз';
 }
 
@@ -36,7 +37,9 @@ function TaskCard({ t, main }) {
       <h3>{taskTitle(t)}</h3>
       <div class="ptask-sub">{main || isLocked(t) ? when(t) : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
       {isLocked(t) ? (
-        <span class="btn outline locked-btn" aria-disabled="true"><Icon name="clock" size={18} />{opensText(t)}</span>
+        <>
+          <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
+        </>
       ) : (
         <a class={`btn${main ? '' : ' outline'}`} href={`#/write/${t.id}`}>Почати</a>
       )}
