@@ -4,6 +4,7 @@ import { marks } from '../src/marks.js';
 import { homeCard, isDelayed, taskState } from '../src/status.js';
 import { nextCheck, weekOf, greeting } from '../src/schedule.js';
 import { fitSize } from '../src/photo.js';
+import { setScore, stepFor, stepPart } from '../src/program.js';
 
 describe('greek', () => {
   it('нормалізує два коди наголосу, апострофи й грецький знак питання', () => {
@@ -121,5 +122,40 @@ describe('isLocked', () => {
     expect(isLocked({ date: '2026-12-24' }, new Date('2026-12-21T12:00:00'))).toBe(true);
     expect(isLocked({ date: '2026-12-24' }, new Date('2026-12-24T08:00:00'))).toBe(false);
     expect(isLocked({ id: 'D-01' }, new Date('2026-12-21T12:00:00'))).toBe(false);
+  });
+});
+
+describe('program.json, редакція 2', () => {
+  const steps = [
+    { n: 1, until: '2027-01-10' },
+    { n: 2, until: '2027-01-31', parts: [{ from: '2027-01-11', until: '2027-01-24', work: 'речення' }, { from: '2027-01-25', until: '2027-01-31', work: 'мінітекст' }] },
+    { n: 3, until: '2027-02-28', parts: [{ from: '2027-02-01', until: '2027-02-14', words: [30, 50] }, { from: '2027-02-15', until: '2027-02-28', words: [50, 70] }] },
+  ];
+  it('крок за крайнім терміном', () => {
+    expect(stepFor(steps, '2026-12-21').n).toBe(1);
+    expect(stepFor(steps, '2027-01-10').n).toBe(1);
+    expect(stepFor(steps, '2027-01-11').n).toBe(2);
+    expect(stepFor(steps, '2027-03-01')).toBe(null);
+    expect(stepFor(undefined, '2027-01-01')).toBe(null);
+  });
+  it('підетапи кроків 2 і 3', () => {
+    expect(stepPart(steps[1], '2027-01-25').work).toBe('мінітекст');
+    expect(stepPart(steps[2], '2027-02-14').words).toEqual([30, 50]);
+    expect(stepPart(steps[2], '2027-02-15').words).toEqual([50, 70]);
+    expect(stepPart(steps[0], '2027-01-01')).toBe(null);
+  });
+  it('двозначні пункти виключено, нормалізація до 25', () => {
+    const a = {};
+    for (let i = 1; i <= 25; i++) a[i] = i <= 18;
+    a[24] = null; a[25] = null; // не встиг
+    const r = setScore(a, ['1', '5']);
+    expect(r.counted).toBe(23);
+    expect(r.excluded).toBe(2);
+    expect(r.correct).toBe(16);
+    expect(r.missed).toBe(2);
+    expect(r.wrong).toBe(5);
+    expect(r.score).toBe(17.4);
+    const all = {}; for (let i = 1; i <= 25; i++) all[i] = true;
+    expect(setScore(all, ['1']).score).toBe(25);
   });
 });

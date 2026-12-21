@@ -5,6 +5,7 @@ import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref, isLocked, sentAt, taskState } from '../status.js';
 import { feedbackFor, program } from '../data.js';
+import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
 // Практика за макетами Practice / PracticeDesktop.
@@ -12,10 +13,7 @@ const KIND = { copy: 'переписати', accents: 'наголоси', diagno
 const ST = { queued: 'чекає інтернету', sent: 'на перевірці', feedback: 'перевірено' };
 const DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 
-function currentStep() {
-  const today = isoDate(new Date());
-  return (program()?.steps || []).find((x) => today <= x.until) || null;
-}
+const currentStep = () => stepFor(program()?.steps, isoDate(new Date()));
 
 function when(t) {
   if (!t.date) return 'можна будь-коли';
