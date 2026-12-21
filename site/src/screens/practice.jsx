@@ -2,7 +2,7 @@ import { SyncNote, fmtDay, fmtLong, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { sentAt, taskState } from '../status.js';
+import { isLocked, opensText, sentAt, taskState } from '../status.js';
 import { feedbackFor, program } from '../data.js';
 import { isoDate, schedule } from '../schedule.js';
 
@@ -34,8 +34,12 @@ function TaskCard({ t, main }) {
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>
       </div>
       <h3>{taskTitle(t)}</h3>
-      <div class="ptask-sub">{main ? when(t) : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
-      <a class={`btn${main ? '' : ' outline'}`} href={`#/write/${t.id}`}>Почати</a>
+      <div class="ptask-sub">{main || isLocked(t) ? when(t) : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
+      {isLocked(t) ? (
+        <span class="btn outline locked-btn" aria-disabled="true"><Icon name="clock" size={18} />{opensText(t)}</span>
+      ) : (
+        <a class={`btn${main ? '' : ' outline'}`} href={`#/write/${t.id}`}>Почати</a>
+      )}
     </div>
   );
 }

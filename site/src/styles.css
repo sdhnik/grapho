@@ -502,3 +502,7 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 /* Привітання й дата як заголовок і підзаголовок інших сторінок */
 .home-top .titles { display: flex; flex-direction: column; gap: 2px; }
 .home-top .date { font-size: 14px; }
+/* Майбутнє завдання: відкриється у свій день */
+.locked-note { display: flex; align-items: center; gap: 8px; color: #C9D3D2; font-size: 14px; font-weight: 700; padding: 4px 0; }
+.locked-btn { cursor: default; color: var(--ink-3); }
+.locked-btn:hover { background: transparent !important; border-color: #CBD2D3 !important; }

@@ -7,7 +7,7 @@ import { enqueue } from '../queue.js';
 import { compress } from '../photo.js';
 import { DEVICE, BUILD, isPhone } from '../gh.js';
 import { statusCtx } from '../ctx.js';
-import { taskState } from '../status.js';
+import { isLocked, opensText, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
 
 // Текст, який учень бачить: для «постав наголоси» без наголосів
@@ -41,6 +41,18 @@ export function Write({ id }) {
     );
 
   const state = taskState(id, statusCtx());
+  if (state === 'open' && isLocked(task))
+    return (
+      <>
+        <Header title={taskTitle(task)} back="#/" />
+        <main class="main">
+          <div class="card">
+            <h2>{opensText(task)}</h2>
+            <p class="sub">Завдання відкривається лише у свій день письма.</p>
+          </div>
+        </main>
+      </>
+    );
   if (state !== 'open')
     return (
       <>

@@ -2,7 +2,7 @@ import { SyncNote, fmtDay, fmtLong, fmtTime, taskTitle } from './ui.jsx';
 import { Icon, Logo } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { homeCard, sentAt, taskState } from '../status.js';
+import { homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
 import { data, feedbackFor, program } from '../data.js';
 
@@ -102,13 +102,16 @@ const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерк�
 
 const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
 
-function TaskHero({ task, when, primary = true }) {
+function TaskHero({ task, when, primary = true, locked = false }) {
   return (
     <div class="hero">
       <div class="when">{when}</div>
       <h2>{taskTitle(task)}</h2>
       <div class="tags">{tags(task)}</div>
       <div class="hero-chips">{tagList(task).map((x) => <span>{x}</span>)}</div>
+      {locked ? (
+        <div class="locked-note"><Icon name="clock" size={18} />{opensText(task)}</div>
+      ) : (
       <div class="hero-actions">
       <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
       <div class="row2">
@@ -116,6 +119,7 @@ function TaskHero({ task, when, primary = true }) {
         <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
       </div>
       </div>
+      )}
     </div>
   );
 }
@@ -149,7 +153,7 @@ function MainCard({ ctx }) {
     return (
       <>
         {c.waiting && <Waiting ctx={ctx} task={c.waiting} />}
-        <TaskHero task={c.task} when={when} primary={writing} />
+        <TaskHero task={c.task} when={c.locked ? `Наступне завдання · ${exam}` : when} primary={writing} locked={c.locked} />
       </>
     );
   }
