@@ -13,11 +13,39 @@ export function useStore() {
   }, []);
 }
 
+// Історія переходів у межах застосунку (sessionStorage), щоб «Назад» вів на екран, з якого прийшли.
+const NAV = 'grapho.nav';
+const navStack = () => { try { return JSON.parse(sessionStorage.getItem(NAV)) || []; } catch { return []; } };
+const saveNav = (st) => sessionStorage.setItem(NAV, JSON.stringify(st.slice(-30)));
+function trackNav() {
+  const h = location.hash || '#/';
+  const st = navStack();
+  if (st[st.length - 1] === h) return;
+  if (st[st.length - 2] === h) st.pop();
+  else st.push(h);
+  saveNav(st);
+}
+trackNav();
+// Перехід із заміною поточного екрана (напр. письмо → «Надіслано»): письмо не лишається в історії.
+export function navReplace(hash) {
+  const st = navStack();
+  st[Math.max(0, st.length - 1)] = hash;
+  saveNav(st);
+  history.replaceState(history.state, '', hash);
+  dispatchEvent(new HashChangeEvent('hashchange'));
+}
+// «Назад»: на попередній екран застосунку, а якщо його немає (відкрито за посиланням) — на fallback.
+export function goBack(fallback = '#/') {
+  if (navStack().length > 1) history.back();
+  else location.hash = fallback;
+}
+
 export function useHash() {
   const [hash, setHash] = useState(location.hash || '#/');
   const [, setTick] = useState(0);
   useEffect(() => {
     const f = () => {
+      trackNav();
       setHash(location.hash || '#/');
       setTick((n) => n + 1); // перемалювати й тоді, коли адреса та сама (кінець першого запуску)
       scrollTo(0, 0);

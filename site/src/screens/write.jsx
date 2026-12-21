@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header, SyncNote, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
-import { useStore } from '../hooks.js';
+import { navReplace, useStore } from '../hooks.js';
 import { taskById } from '../data.js';
 import { enqueue } from '../queue.js';
 import { compress } from '../photo.js';
@@ -117,7 +117,7 @@ export function Write({ id }) {
           app: BUILD,
         },
       });
-      location.hash = `#/sent/${id}`;
+      navReplace(`#/sent/${id}`);
     } catch (x) {
       console.warn(x);
       setErr('Не вдалося зберегти. Спробуй ще раз.');

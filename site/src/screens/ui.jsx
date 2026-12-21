@@ -1,4 +1,5 @@
 import { Icon } from '../icons.jsx';
+import { goBack } from '../hooks.js';
 import { data } from '../data.js';
 import { queueState, queued } from '../queue.js';
 
@@ -6,12 +7,12 @@ export function Header({ title, meta, back, right, cls }) {
   return (
     <header class={`header${cls ? ' ' + cls : ''}`}>
       {back && (
-        <a class="icon-btn" href={back} aria-label="Назад">
+        <a class="icon-btn" href={back} aria-label="Назад" onClick={(e) => { e.preventDefault(); goBack(back); }}>
           <Icon name="back" />
         </a>
       )}
       {back && (
-        <a class="back-text" href={back}>
+        <a class="back-text" href={back} onClick={(e) => { e.preventDefault(); goBack(back); }}>
           <Icon name="back" size={16} />
           {back === '#/' ? 'Головна' : 'Назад'}
         </a>
