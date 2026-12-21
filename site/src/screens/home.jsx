@@ -5,18 +5,13 @@ import { statusCtx } from '../ctx.js';
 import { blankHref, homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
 import { data, feedbackFor, program } from '../data.js';
+import { stepFor } from '../program.js';
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
 const EXAM = new Date(2027, 4, 11);
 const daysToExam = () => Math.ceil((EXAM - new Date(new Date().toDateString())) / 86400000);
 
-// Поточний крок за програмою (дати кроків — крайні терміни)
-function currentStep() {
-  const p = program();
-  const today = isoDate(new Date());
-  const s = (p?.steps || []).find((x) => today <= x.until);
-  return s || null;
-}
+const currentStep = () => stepFor(program()?.steps, isoDate(new Date()));
 
 const DAYN = { 1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт', 6: 'Сб', 0: 'Нд' };
 // Розклад тижня для картки «Цей тиждень» на ПК
