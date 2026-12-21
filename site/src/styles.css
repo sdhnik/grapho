@@ -506,3 +506,5 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .locked-note { display: flex; align-items: center; gap: 8px; color: #C9D3D2; font-size: 14px; font-weight: 700; padding: 4px 0; }
 .locked-btn { cursor: default; color: var(--ink-3); }
 .locked-btn:hover { background: transparent !important; border-color: #CBD2D3 !important; }
+.ptask.ptask-main .locked-btn { color: #C9D3D2; border-color: #3A4144; }
+.ptask.ptask-main .locked-btn:hover { border-color: #3A4144 !important; }
