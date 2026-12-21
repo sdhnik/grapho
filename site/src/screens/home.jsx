@@ -2,7 +2,7 @@ import { SyncNote, fmtDay, fmtLong, fmtTime, taskTitle } from './ui.jsx';
 import { Icon, Logo } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { homeCard, opensText, sentAt, taskState } from '../status.js';
+import { blankHref, homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
 import { data, feedbackFor, program } from '../data.js';
 
@@ -110,7 +110,10 @@ function TaskHero({ task, when, primary = true, locked = false }) {
       <div class="tags">{tags(task)}</div>
       <div class="hero-chips">{tagList(task).map((x) => <span>{x}</span>)}</div>
       {locked ? (
-        <div class="locked-note"><Icon name="clock" size={18} />{opensText(task)}</div>
+        <div class="hero-actions">
+          <div class="locked-note"><Icon name="clock" size={18} />{opensText(task)}</div>
+          <a class="btn outline" href={blankHref(task)}><Icon name="print" size={18} />Друк бланку</a>
+        </div>
       ) : (
       <div class="hero-actions">
       <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
