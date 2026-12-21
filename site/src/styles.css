@@ -33,7 +33,7 @@ a { color: var(--accent-ink); text-decoration: none; }
 h1, h2, h3 { margin: 0; line-height: 1.2; }
 
 /* ---- каркас ---- */
-.shell { min-height: 100vh; }
+.shell { min-height: 100vh; min-height: 100dvh; }
 .main { padding: 4px 20px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
 .main.bare { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .header { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 22px 20px 10px; max-width: 720px; margin: 0 auto; min-height: 64px; box-sizing: border-box; }
@@ -60,7 +60,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 240px 1fr; }
-  .nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; border-top: 0; border-right: 1px solid var(--line); padding: 28px 16px; }
+  .nav { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px; border-top: 0; border-right: 1px solid var(--line); padding: 28px 16px; }
   .nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; padding: 0 8px 24px; color: var(--ink); }
   .nav .spacer { display: block; flex: 1; }
   .nav a { flex-direction: row; gap: 12px; font-size: 15px; height: 44px; padding: 0 12px; border-radius: 12px; color: var(--ink-2); }
@@ -209,7 +209,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .blank-page .lines div { height: 13mm; border-bottom: 0.3mm solid #B9C2C4; }
 .blank-preview { width: 430px; flex: none; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 24px rgba(22,25,27,0.14), 0 0 0 1px #E6EAEA; }
 .blank-preview .blank-page { zoom: 0.5417; }
-.blank-wrap { background: #DDE3E2; min-height: 100vh; padding: 12px 0 20px; }
+.blank-wrap { background: #DDE3E2; min-height: 100dvh; padding: 12px 0 20px; }
 .print-bar { max-width: 210mm; margin: 0 auto 12px; display: flex; gap: 10px; padding: 0 12px; }
 @media print {
   @page { size: A4; margin: 0; }
@@ -348,7 +348,7 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .scan-foot { margin: auto 0 0; font-size: 13px; color: #9AA3A6; text-align: center; line-height: 1.45; }
 
 /* ПК */
-.fr-pc { min-height: 100vh; box-sizing: border-box; padding: 36px 48px; display: flex; gap: 40px; max-width: 1400px; margin: 0 auto; }
+.fr-pc { min-height: 100dvh; box-sizing: border-box; padding: 36px 48px; display: flex; gap: 40px; max-width: 1400px; margin: 0 auto; }
 .fr-aside { width: 260px; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .fr-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 22px; font-weight: 800; }
 .fr-count { font-size: 12px; font-weight: 800; color: #5B6468; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; }
@@ -508,3 +508,5 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .locked-btn:hover { background: transparent !important; border-color: #CBD2D3 !important; }
 .ptask.ptask-main .locked-btn { color: #C9D3D2; border-color: #3A4144; }
 .ptask.ptask-main .locked-btn:hover { border-color: #3A4144 !important; }
+/* Мобільний: 100vh у Chrome рахує висоту без адресного рядка, тому сторінка з малим вмістом прокручувалась.
+   dvh — видима висота. */
