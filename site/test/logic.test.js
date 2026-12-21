@@ -114,3 +114,12 @@ describe('photo', () => {
     expect(fitSize(800, 600)).toEqual([800, 600]);
   });
 });
+
+describe('isLocked', () => {
+  it('майбутнє завдання закрите до свого дня', async () => {
+    const { isLocked } = await import('../src/status.js');
+    expect(isLocked({ date: '2026-12-24' }, new Date('2026-12-21T12:00:00'))).toBe(true);
+    expect(isLocked({ date: '2026-12-24' }, new Date('2026-12-24T08:00:00'))).toBe(false);
+    expect(isLocked({ id: 'D-01' }, new Date('2026-12-21T12:00:00'))).toBe(false);
+  });
+});

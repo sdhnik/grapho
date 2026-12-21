@@ -1,5 +1,13 @@
 // Стан завдань і Головної: чисті функції над знімком даних, черги й локальних позначок.
-import { nextCheck } from './schedule.js';
+import { isoDate, nextCheck } from './schedule.js';
+
+// Завдання з датою відкривається лише в свій день (рішення користувача 2026-12-21).
+export const isLocked = (t, now = new Date()) => !!t?.date && t.date > isoDate(now);
+const DAY_ACC = ['неділю', 'понеділок', 'вівторок', 'середу', 'четвер', 'пʼятницю', 'суботу'];
+export function opensText(t) {
+  const d = new Date(`${t.date}T12:00:00`);
+  return `Відкриється в ${DAY_ACC[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 // Стан одного завдання.
 //   open — ще не надіслано; queued — чекає інтернету; sent — у репозиторії, відгуку ще немає;
@@ -36,7 +44,7 @@ export function homeCard(ctx, now = new Date()) {
 
   const waiting = tasks.find((t) => st(t) === 'sent' || st(t) === 'queued');
   const next = lessons.find((t) => st(t) === 'open');
-  if (next) return { kind: 'task', task: next, waiting };
+  if (next) return { kind: 'task', task: next, waiting, locked: isLocked(next, now) };
   if (waiting) {
     const at = sentAt(waiting.id, ctx);
     return { kind: isDelayed(at, now) ? 'delayed' : 'waiting', task: waiting, at };
