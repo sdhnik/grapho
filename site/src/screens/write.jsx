@@ -55,7 +55,7 @@ export function Write({ id }) {
     );
 
   const diag = task.kind === 'diagnostic';
-  const blankHref = diag ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank';
+  const blankHref = task.source_text ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank';
 
   async function addFiles(e) {
     const files = [...(e.target.files || [])];

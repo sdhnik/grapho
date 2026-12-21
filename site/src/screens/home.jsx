@@ -112,7 +112,7 @@ function TaskHero({ task, when, primary = true }) {
       <div class="hero-actions">
       <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
       <div class="row2">
-        <a class="btn outline" href={task.kind === 'diagnostic' ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
+        <a class="btn outline" href={task.source_text ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
         <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
       </div>
       </div>
