@@ -33,7 +33,7 @@ export function isDelayed(submitted, now = new Date()) {
 export function homeCard(ctx, now = new Date()) {
   const { tasks, seenFeedback } = ctx;
   const diag = tasks.find((t) => t.kind === 'diagnostic');
-  const lessons = tasks.filter((t) => t.kind !== 'diagnostic');
+  const lessons = tasks.filter((t) => t.kind !== 'diagnostic' && !t.optional);
   const st = (t) => taskState(t.id, ctx);
 
   // свіжий непереглянутий відгук важливіший за все

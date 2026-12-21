@@ -9,7 +9,7 @@ import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
 // Практика за макетами Practice / PracticeDesktop.
-const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк' };
+const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист' };
 const ST = { queued: 'чекає інтернету', sent: 'на перевірці', feedback: 'перевірено' };
 const DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 
@@ -29,11 +29,11 @@ function TaskCard({ t, main }) {
   return (
     <div class={`ptask${main ? ' ptask-main' : ''}`}>
       <div class="ptask-chips">
-        <span class="c1">{t.kind === 'diagnostic' ? 'Діагностика' : `Крок ${t.step ?? 1}`}</span>
+        <span class="c1">{t.kind === 'diagnostic' ? 'Діагностика' : t.source === 'teacher' ? 'Від викладача' : `Крок ${t.step ?? 1}`}</span>
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>
       </div>
       <h3>{taskTitle(t)}</h3>
-      <div class="ptask-sub">{main || isLocked(t) ? when(t) : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
+      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
       {isLocked(t) ? (
         <>
           <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
@@ -57,9 +57,11 @@ export function Practice() {
   const ctx = statusCtx();
   const step = currentStep();
   const rows = ctx.tasks.map((t) => ({ t, st: taskState(t.id, ctx) }));
-  const open = rows.filter((r) => r.st === 'open').map((r) => r.t);
+  const openAll = rows.filter((r) => r.st === 'open').map((r) => r.t);
+  // Обов'язкові завдання кроку (2 найближчі) і додаткові (напр. лист від викладача)
+  const open = [...openAll.filter((t) => !t.optional).slice(0, 2), ...openAll.filter((t) => t.optional)];
   const mine = rows.filter((r) => r.st !== 'open').reverse();
-  const stepTasks = ctx.tasks.filter((t) => (t.step ?? 0) === step?.n);
+  const stepTasks = ctx.tasks.filter((t) => !t.optional && (t.step ?? 0) === step?.n);
   const doneInStep = stepTasks.filter((t) => taskState(t.id, ctx) !== 'open').length;
   return (
     <>
@@ -77,7 +79,7 @@ export function Practice() {
             </div>
             {open.length ? (
               <div class="ptasks">
-                {open.slice(0, 2).map((t, i) => <TaskCard t={t} main={i === 0} />)}
+                {open.map((t, i) => <TaskCard t={t} main={i === 0 && !t.optional} />)}
               </div>
             ) : (
               <div class="ptask"><h3>Нових завдань немає</h3><div class="ptask-sub">Наступні зʼявляться після перевірки.</div></div>
@@ -105,7 +107,7 @@ export function Practice() {
                     <a class="orow mt-row" href={href}>
                       <div class="orow-text">
                         <div class="orow-title">{taskTitle(t)}</div>
-                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
+                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
                       </div>
                       {score(fb) && <span class="mt-score">{score(fb)}</span>}
                       <span class="chev"><Icon name="chev" size={18} /></span>

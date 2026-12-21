@@ -510,3 +510,5 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .ptask.ptask-main .locked-btn:hover { border-color: #3A4144 !important; }
 /* Мобільний: 100vh у Chrome рахує висоту без адресного рядка, тому сторінка з малим вмістом прокручувалась.
    dvh — видима висота. */
+/* Поради до листа від викладача */
+.tips { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; color: var(--ink-2, #3A4245); }

@@ -93,9 +93,9 @@ function Continue({ ctx }) {
   );
 }
 
-const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
 
-const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
+const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
 
 function TaskHero({ task, when, primary = true, locked = false }) {
   return (
