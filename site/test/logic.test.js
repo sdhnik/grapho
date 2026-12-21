@@ -77,6 +77,11 @@ describe('status', () => {
     seenFeedback: {},
     ...over,
   });
+  it('додаткове завдання не займає головну картку', () => {
+    const tasks = [{ id: 'X-1', kind: 'letter', optional: true }, ...mk().tasks];
+    const c = homeCard(mk({ tasks, sentLocal: { 'D-01': '2026-12-22T10:00:00Z' } }));
+    expect(c.task.id).toBe('2026-12-24-1');
+  });
   it('спершу діагностика', () => {
     expect(homeCard(mk()).kind).toBe('diagnostic');
   });
