@@ -184,11 +184,16 @@ function Reminders() {
   return (
     <Section title="Нагадування">
       {banner}
+      {phone && perm === 'granted' && pushReady() && (
+        <div class="otest-wrap">
+          <button class="btn outline otest" onClick={test}><Icon name="bell" size={18} />Надіслати пробне сповіщення</button>
+          {msg && <p class="otest-msg" role="status">{msg}</p>}
+        </div>
+      )}
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="одразу після перевірки" on={r.feedback} onChange={(v) => set('feedback', v)} />
-      {phone && perm === 'granted' && pushReady() && <button class="btn outline sm otest" onClick={test}>Надіслати пробне сповіщення</button>}
-      {msg && <p class="ofoot">{msg}</p>}
+      {msg && !(phone && perm === 'granted' && pushReady()) && <p class="ofoot">{msg}</p>}
       <p class="ofoot">{pushReady() ? 'Картки нагадуватимуть, коли зʼявиться колода карток.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>
   );
