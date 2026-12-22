@@ -1,0 +1,10 @@
+# Сервер Γράφω на Cloudflare: сповіщення на телефон і сторінка викладача.
+# Окремий воркер «grapho»; інші воркери акаунта не чіпає.
+name = "grapho"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "KV"
+id = "__KV_ID__"
