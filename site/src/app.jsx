@@ -89,7 +89,7 @@ export function App() {
 
   let screen;
   switch (r.name) {
-    case 'write': screen = <Write id={r.arg} />; break;
+    case 'write': screen = <Write id={r.arg} q={r.q} />; break;
     case 'sent': screen = <Sent id={r.arg} />; break;
     case 'feedback': screen = <Feedback id={r.arg} />; break;
     case 'corrected': screen = <Corrected id={r.arg} />; break;
