@@ -75,4 +75,4 @@ export const fmtLong = (d) => `${DAYS_FULL[d.getDay()]}, ${d.getDate()} ${MONTHS
 export const KIND_META = { copy: 'від руки', accents: 'від руки', diagnostic: 'від руки · перевірка почерку' };
 export const taskMeta = (t) => (t.kind === 'diagnostic' ? 'перед стартом · від руки' : t.sample ? 'пробний текст · від руки' : t.optional ? 'додатково · від руки' : `крок ${t.step ?? 1} · від руки`);
 
-export { plural, nWords, nDays } from '../plural.js';
+export { plural, nWords, nDays, nCards } from '../plural.js';

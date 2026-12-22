@@ -41,5 +41,10 @@ export function dueNotices({ paths, tasks, profile, program, seenFeedback, now, 
       out.push({ kind: 'write', once: `write:${date}`, data: { title: 'Час писати', body: `${t.title_uk || 'Завдання на сьогодні'}${t.minutes ? ` · ${t.minutes} хв` : ''}`, url: `#/write/${encodeURIComponent(t.id)}` } });
     }
   }
+
+  // 3. Картки: о 19:00, якщо сьогодні жоден пристрій ще не відповідав на картки.
+  if (minutes >= 19 * 60 && minutes < 19 * 60 + window && !paths.some((p) => p.startsWith('state/cards-log/') && p.endsWith(`/${date}.json`))) {
+    out.push({ kind: 'cards', once: `cards:${date}`, data: { title: 'Картки на сьогодні', body: '3 хвилини: твої помилки й формули листа', url: '#/cardrun' } });
+  }
   return out;
 }

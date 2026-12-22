@@ -3,7 +3,7 @@
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -90,5 +90,18 @@ export const readingTask = (id) => fileData(`reading/tasks/${id}.json`);
 export const readingResults = (id) =>
   Object.entries(snap.files)
     .filter(([p]) => p.startsWith(`reading/results/${id}-`))
+    .map(([, f]) => f.data)
+    .filter(Boolean);
+
+// ---- картки ----
+export const cardsNew = () => fileData('state/cards-new.json') || [];
+// Журнали відповідей усіх пристроїв: state/cards-log/<пристрій>/<дата>.json → { device, date, answers }
+export const cardLogs = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => p.startsWith('state/cards-log/'))
+    .map(([p, f]) => ({ path: p, ...(f.data || {}) }));
+export const allFeedback = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => /^feedback\/[^/]+\.json$/.test(p))
     .map(([, f]) => f.data)
     .filter(Boolean);

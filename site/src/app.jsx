@@ -16,6 +16,7 @@ import { Options } from './screens/options.jsx';
 import { Blank } from './screens/blank.jsx';
 import { FirstRun, Connect } from './screens/firstrun.jsx';
 import { Later } from './screens/later.jsx';
+import { CardRun, Cards, CardsDone } from './screens/cards.jsx';
 
 const NAV = [
   ['#/', 'home', 'Головна'],
@@ -27,7 +28,7 @@ const NAV = [
 
 function Nav({ hash }) {
   const top = '#/' + (hash.slice(2).split(/[/?]/)[0] || '');
-  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : h === '#/practice' ? ['#/practice', '#/read', '#/readres'].includes(top) : top === h);
+  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : h === '#/practice' ? ['#/practice', '#/read', '#/readres'].includes(top) : h === '#/cards' ? ['#/cards', '#/cardrun', '#/cardsdone'].includes(top) : top === h);
   return (
     <nav class="nav" aria-label="Розділи">
       <div class="brand"><Logo size={36} /> Γράφω</div>
@@ -97,11 +98,13 @@ export function App() {
     case 'readres': screen = <ReadResult id={r.arg} />; break;
     case 'options': screen = <Options />; break;
     case 'progress': screen = <Later title="Прогрес" text="Прогноз на іспит, графік, головні помилки й медалі з'являться, коли назбирається кілька відгуків." />; break;
-    case 'cards': screen = <Later title="Картки" text="Колоди «З моїх листів» і «Формули» з'являться в одному з найближчих оновлень. Картки збиратимуться з ваших відгуків уже зараз." />; break;
+    case 'cards': screen = <Cards />; break;
+    case 'cardrun': screen = <CardRun deck={r.arg || null} />; break;
+    case 'cardsdone': screen = <CardsDone />; break;
     default: screen = <Home />;
   }
   // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
-  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres'].includes(r.name);
+  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres', 'cardrun', 'cardsdone'].includes(r.name);
   return (
     <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />

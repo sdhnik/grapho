@@ -257,3 +257,47 @@ describe('відмінювання числівників', () => {
     expect([1, 3, 140].map(nDays)).toEqual(['1 день', '3 дні', '140 днів']);
   });
 });
+
+import { checkAnswer, contextFor, mineCards, replay, sessionFor, streak } from '../src/cards.js';
+import { formulaCards } from '../src/cards.js';
+describe('картки', () => {
+  const at = (d, h = 10) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`).toISOString();
+  it('інтервали 1-3-7, помилка й підказка', () => {
+    const st = replay([{ c: 'a', ok: true, at: at('2027-01-01') }, { c: 'a', ok: true, at: at('2027-01-02') }, { c: 'a', ok: true, at: at('2027-01-05') }]);
+    expect(st.a).toMatchObject({ level: 3, due: '2027-01-12' });
+    const st2 = replay([{ c: 'a', ok: true, at: at('2027-01-01') }, { c: 'a', ok: false, at: at('2027-01-02') }]);
+    expect(st2.a).toMatchObject({ level: 0, due: '2027-01-03' });
+    const st3 = replay([{ c: 'a', ok: true, at: at('2027-01-01') }, { c: 'a', ok: true, hint: true, at: at('2027-01-02') }]);
+    expect(st3.a).toMatchObject({ level: 1, due: '2027-01-03' });
+    // друга відповідь того ж дня не рахується
+    expect(replay([{ c: 'a', ok: true, at: at('2027-01-01', 9) }, { c: 'a', ok: true, at: at('2027-01-01', 11) }]).a.level).toBe(1);
+  });
+  it('сесія: прострочені + нові до ліміту, свої помилки перед формулами', () => {
+    const cards = [...mineCards([{ group: 'наголос', wrote: 'Καθε', correct: 'Κάθε', source: 'T1' }], [{ id: 'S-01', cards: [{ correct: 'x' }] }]), ...formulaCards()];
+    expect(cards.filter((c) => c.deck === 'mine').length).toBe(1); // пробний текст не береться
+    const s = sessionFor(cards, {}, '2027-01-01', 5);
+    expect(s.all.length).toBe(5);
+    expect(s.all[0].deck).toBe('mine');
+  });
+  it('перевірка відповіді', () => {
+    const f = formulaCards().find((c) => c.id === 'f-letter-thanks-host');
+    expect(checkAnswer(f, "σ’ ευχαριστώ για τη φιλοξενία")).toBe(true);
+    expect(checkAnswer(f, 'Σ\' ευχαριστω για τη φιλοξενία!')).toBe(false);
+    expect(checkAnswer(f, 'Ευχαριστώ για τη φιλοξενία!')).toBe(true);
+    expect(checkAnswer({ kind: 'grammar', correct: 'άρεσαν' }, ' άρεσαν ')).toBe(true);
+  });
+  it('речення для картки й серія', () => {
+    const c = contextFor({ wrote: 'άρεσε' }, 'Ήταν ωραία. Μου άρεσε πολύ τα ψάρια. Φιλιά');
+    expect(c).toMatchObject({ before: 'Μου', after: 'πολύ τα ψάρια.' });
+    expect(streak([{ at: at('2027-01-01') }, { at: at('2027-01-02') }, { at: at('2027-01-03') }], '2027-01-04')).toBe(3);
+  });
+});
+
+describe('нагадування про картки', () => {
+  it('о 19:00 за Нікосією, якщо сьогодні журналу немає', async () => {
+    const { dueNotices } = await import('../../worker/src/notices.js');
+    const now = new Date('2026-12-23T17:05:00Z'); // 19:05 у Нікосії
+    expect(dueNotices({ paths: [], tasks: {}, now }).map((n) => n.kind)).toContain('cards');
+    expect(dueNotices({ paths: ['state/cards-log/phone-a/2026-12-23.json'], tasks: {}, now }).map((n) => n.kind)).not.toContain('cards');
+  });
+});

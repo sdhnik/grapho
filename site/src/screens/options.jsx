@@ -202,7 +202,7 @@ function Reminders() {
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="після перевірки й коли викладач поставить оцінку" on={r.feedback} onChange={(v) => set('feedback', v)} />
       {msg && !(phone && perm === 'granted' && pushReady()) && <p class="ofoot">{msg}</p>}
-      <p class="ofoot">{pushReady() ? 'Картки нагадуватимуть, коли зʼявиться колода карток.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
+      <p class="ofoot">{pushReady() ? 'Картки нагадають о 19:00, якщо сьогодні їх ще не пройдено.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>
   );
 }
