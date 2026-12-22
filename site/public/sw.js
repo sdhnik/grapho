@@ -1,6 +1,6 @@
 // Γράφω service worker: оболонка застосунку працює без мережі.
 // Дані з grapho-data (приватний репозиторій) кешує сам застосунок, сюди вони не потрапляють.
-const SHELL = 'grapho-shell-v2';
+const SHELL = 'grapho-shell-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -72,7 +72,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(d.title || 'Γράφω', {
       body: d.body || '',
       icon: './icons/icon-192.png',
-      badge: './icons/icon-192.png',
+      badge: './icons/badge-96.png',
       tag: d.url || 'grapho',
       data: { url: d.url || '#/' },
     })
