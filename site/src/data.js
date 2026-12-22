@@ -3,7 +3,7 @@
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|texts\/[^/]+\/text\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -60,6 +60,7 @@ const fileData = (path) => snap.files[path]?.data || null;
 export const program = () => fileData('program.json');
 export const profile = () => fileData('state/profile.json');
 export const feedbackFor = (id) => fileData(`feedback/${id}.json`);
+export const teacherFor = (id) => fileData(`teacher/${id}.json`);
 export const textFor = (id) => fileData(`texts/${id}/text.json`);
 export const pagesOf = (id) =>
   Object.keys(snap.tree)
