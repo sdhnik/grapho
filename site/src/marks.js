@@ -36,3 +36,20 @@ export function marks(text, corrections = [], unsure = []) {
   }
   return merged;
 }
+
+// Текст з усіма правками: слово, яке написано з помилкою, замінене на правильне
+export function correctedText(fb) {
+  if (!fb?.transcript) return '';
+  const corr = fb.corrections || [];
+  return marks(fb.transcript, corr, [])
+    .map((p) => {
+      if (!p.kind || p.kind === 'unsure') return p.text;
+      const c = corr.find((x) => bare(x.wrote) === bare(p.text));
+      if (!c) return p.text;
+      const tail = (p.text.match(/[^\p{L}\p{N}]+$/u) || [''])[0];
+      const head = (p.text.match(/^[^\p{L}\p{N}]+/u) || [''])[0];
+      return head + c.correct + tail;
+    })
+    .join('')
+    .replace(/\s*\[\?\]/g, '');
+}

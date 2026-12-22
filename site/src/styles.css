@@ -1299,3 +1299,53 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
   .sim-photos .sim-photo { flex: 1; }
   .sim-main { max-width: 1080px; }
 }
+
+/* «Дописати й переписати» і відгук на чистовик */
+.cc-tabs { margin-bottom: 0; }
+.cc-tabs button { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.cc-tabs button:not(.on):hover { color: var(--ink); background: #E6EAEA; }
+.cc-tabs button.on { background: #fff; color: var(--ink); }
+.cc-info { background: var(--card); border-radius: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+.cc-info .alt-w { text-decoration: underline dotted; text-underline-offset: 3px; }
+.cc-todo { background: var(--accent-soft); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.cc-todo-h { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-deep); }
+.cc-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.cc-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.cc-locked { position: relative; min-height: 320px; }
+.cc-blur { filter: blur(6px); user-select: none; pointer-events: none; opacity: .6; }
+.cc-lock-card { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(310px, 90%); background: #fff; border-radius: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.10); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.cc-lock-card svg { color: var(--accent-deep); }
+.cc-lock-card b { font-size: 15px; }
+.cc-lock-card span { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.cc-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+.cc-bar > span { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.cc-btns { display: flex; gap: 10px; }
+.cc-btns .btn { flex: 1; }
+.cc-score { background: var(--ink); color: #fff; border-radius: 22px; padding: 16px 18px; display: flex; gap: 16px; align-items: center; }
+.cc-num { display: flex; flex-direction: column; align-items: center; min-width: 76px; }
+.cc-v { font-size: 38px; font-weight: 800; line-height: 1.1; }
+.cc-v small { font-size: 16px; font-weight: 700; opacity: .7; }
+.cc-k { font-size: 12px; opacity: .7; font-weight: 600; }
+.cc-why p { margin: 0 0 4px; font-size: 13px; line-height: 1.4; }
+.cc-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.cc-chip { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 5px 11px; background: var(--card); color: var(--ink-2); }
+.cc-chip.k-new { background: var(--accent-soft); color: var(--accent-deep); }
+.cc-chip.k-err { background: #FDF0D5; color: #8A5A00; }
+.cc-text mark.cc-new { background: var(--accent-soft); color: inherit; border-radius: 6px; padding: 1px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.cc-err { border: 0; background: none; font: inherit; color: inherit; padding: 0; cursor: pointer; text-decoration: underline dotted #D9A21B 2px; text-underline-offset: 4px; }
+.cc-err.on, .cc-err:hover { background: #FDF0D5; border-radius: 4px; }
+.cc-alt { text-decoration: underline dotted var(--ink-3); text-underline-offset: 4px; }
+.cc-card { border: 1.5px solid #D9A21B; border-radius: 18px; padding: 12px 14px; margin-top: 12px; }
+.cc-card-h { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8A5A00; }
+.cc-card-w { font-size: 20px; font-weight: 800; margin: 4px 0; }
+.cc-card-w s { color: #9AA3A6; }
+.cc-card-w b { color: var(--accent-deep); }
+.cc-card p { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+@media (min-width: 900px) {
+  .cc-wrap { max-width: 760px; }
+  .cc-tabs { max-width: 420px; }
+  .cc-bar { flex-direction: row; align-items: center; }
+  .cc-bar .cc-btns { flex: none; }
+  .cc-bar .cc-btns .btn { min-width: 160px; }
+  .fb-main > .cc-score, .fb-main > .cc-chips, .fb-main > .cc-text, .fb-main > .cc-card, .fb-main > .fb-bar { max-width: 760px; }
+}

@@ -2,6 +2,7 @@
 // відкривається й без мережі. JSON кешуються за sha і не завантажуються вдруге.
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
+import { correctedText } from './marks.js';
 
 const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
@@ -76,7 +77,26 @@ export function tasks() {
     .filter((t) => t && t.id && !t.pilot && t.kind !== 'sim')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 }
-export const taskById = (id) => fileData(`tasks/${id}.json`);
+// «Дописати й переписати»: чистовик — віртуальне завдання <id>-c на основі завдання з відгуком
+const CLEAN_KINDS = ['message', 'minitext', 'letter'];
+export const canClean = (t) => !!t && CLEAN_KINDS.includes(t.kind) && !t.clean_of;
+export const cleanId = (id) => `${id}-c`;
+export function taskById(id) {
+  const t = fileData(`tasks/${id}.json`);
+  if (t || !id || !id.endsWith('-c')) return t;
+  const base = fileData(`tasks/${id.slice(0, -2)}.json`);
+  if (!canClean(base)) return null;
+  const { date, ...rest } = base;
+  return {
+    ...rest,
+    id,
+    code: `${base.code || base.id}-C`,
+    clean_of: base.id,
+    optional: true,
+    title_uk: base.title_uk ? `Чистовик: ${base.title_uk}` : 'Чистовик',
+    prefill: correctedText(feedbackFor(base.id)),
+  };
+}
 export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || null;
 
 // Читання
