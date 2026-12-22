@@ -334,7 +334,7 @@ export function Feedback({ id }) {
 
   return (
     <>
-      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}`} back="#/"
+      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}${teacherFor(id) ? ' · оцінено викладачем' : ''}`} back="#/"
         right={WORKER && pages.length > 0 && !diag ? <button class="icon-btn fb-share" onClick={() => setShare(true)} aria-label="Показати викладачу"><Icon name="send" size={20} /></button> : null} />
       <main class="main fb-main">
         <div class="fb-grid">

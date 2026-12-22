@@ -4,7 +4,7 @@ import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref, homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
-import { data, feedbackFor, program } from '../data.js';
+import { data, feedbackFor, program, teacherFor } from '../data.js';
 import { stepFor } from '../program.js';
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -85,6 +85,7 @@ function Continue({ ctx }) {
         <div style={{ flex: '1', minWidth: '0' }}>
           <div class="cont-t">{taskTitle(t)}</div>
           {sc && <div class="muted">{sc.join('')}</div>}
+          {teacherFor(t.id) && <span class="tchip"><Icon name="check" size={14} width={2.6} />оцінено викладачем: {teacherFor(t.id).score}/{teacherFor(t.id).max}</span>}
         </div>
         {sc && <div class="cont-score">{sc[0]}<small>{sc[1]}</small></div>}
       </div>
