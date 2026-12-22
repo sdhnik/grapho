@@ -1,11 +1,11 @@
 // «Прогрес» за макетами Progress / ProgressScrolled / ProgressDesktop / ProgressMedal.
 import { useState } from 'preact/hooks';
-import { allFeedback, cardLogs, program, readingTasks, tasks, teacherFor, textFor } from '../data.js';
+import { allFeedback, cardLogs, challengeFor, program, readingTasks, tasks, teacherFor, textFor } from '../data.js';
 import { local } from '../hooks.js';
 import { sentLocal } from '../queue.js';
 import { Icon } from '../icons.jsx';
 import { stepFor } from '../program.js';
-import { GROUPS, medals, readingForecast, stepProgress, topErrors, weekStreak, weeklyReading, weeklyWriting, writingForecast } from '../progress.js';
+import { GROUPS, challengeProgress, medals, weekEnd, readingForecast, stepProgress, topErrors, weekStreak, weeklyReading, weeklyWriting, writingForecast } from '../progress.js';
 import { readResult } from './read.jsx';
 import { nDays } from './ui.jsx';
 const DS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -27,7 +27,7 @@ export function progressData() {
     .map((t) => {
       const tx = textFor(t.id);
       const at = tx?.submitted_at || sentLocal()[t.id] || null;
-      return { id: t.id, kind: t.kind, step: t.step, words: tx?.words, input: tx?.input, at, fb: fbs[t.id] || null, teacher: teacherFor(t.id), task: t };
+      return { id: t.id, kind: t.kind, step: t.step, words: tx?.words, input: tx?.input, at, body: fbs[t.id]?.transcript || tx?.text || '', fb: fbs[t.id] || null, teacher: teacherFor(t.id), task: t };
     })
     .filter((t) => t.at);
   const reading = readingTasks().map((t) => readResult(t.id)).filter(Boolean);
@@ -239,6 +239,19 @@ export function Progress() {
       </main>
     </>
   );
+}
+
+// Челендж тижня для Головної (макети Desktop, MainLesson). Без файлу від перевірки — щоденні картки, які й так у плані.
+export function weekChallenge() {
+  try {
+    const d = progressData();
+    const week = weekEnd(d.today);
+    const ch = challengeFor(week) || { kind: 'cards_days', target: 4, title_uk: 'Картки 4 дні цього тижня' };
+    const cardDays = d.cardAnswers.map((a) => isoDate(new Date(a.at)));
+    return challengeProgress(ch, { texts: d.texts, cardDays, week });
+  } catch {
+    return null;
+  }
 }
 
 // Нова медаль для Головної (макет MainMedal): перша отримана, яку ще не закривали.

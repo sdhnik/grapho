@@ -357,3 +357,20 @@ describe('progress', () => {
     expect(m.find((x) => x.id === 'read4')).toMatchObject({ earned: null, now: '1 з 4 типів' });
   });
 });
+
+import { challengeProgress } from '../src/progress.js';
+describe('challenge', () => {
+  it('рахує тексти з потрібними словами за тиждень, без наголосів', () => {
+    const ch = { kind: 'texts_with', words: ['αλλά', 'όμως'], target: 2, title_uk: 'x' };
+    const texts = [
+      { at: '2026-12-22T10:00:00', body: 'Θέλω, αλλα δεν μπορώ. Όμως θα έρθω.' },
+      { at: '2026-12-23T10:00:00', body: 'Μόνο αλλά.' },
+      { at: '2026-12-15T10:00:00', body: 'αλλά όμως' },
+    ];
+    expect(challengeProgress(ch, { texts, week: '2026-12-27' })).toMatchObject({ done: 1, target: 2, ratio: 0.5 });
+  });
+  it('дні з картками', () => {
+    const r = challengeProgress({ kind: 'cards_days', target: 4 }, { cardDays: ['2026-12-21', '2026-12-21', '2026-12-22', '2026-12-28'], week: '2026-12-27' });
+    expect(r.done).toBe(2);
+  });
+});

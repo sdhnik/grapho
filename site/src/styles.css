@@ -1166,3 +1166,21 @@ button.tf-b.on:hover { background: #2C3134; }
   .medal-card { max-width: 1000px; }
 }
 @media (min-width: 900px) { .ck-streak.pg-streak { display: inline-flex; } }
+.chal-card { display: flex; align-items: center; gap: 12px; background: var(--accent-soft); border-radius: 22px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
+.chal-card:hover { background: #C8EDE7; }
+.chal-card > .ic { color: var(--accent-deep); flex: none; }
+.chal-card .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chal-card .k { font-size: 12px; font-weight: 800; color: var(--accent-ink); text-transform: uppercase; letter-spacing: .04em; }
+.chal-card .b b { font-size: 15px; line-height: 1.3; }
+.chal-card .track, .chal-card .s { display: none; }
+.chal-card .n { font-weight: 800; font-size: 15px; }
+@media (min-width: 900px) {
+  .chal-card { flex-direction: column; align-items: stretch; padding: 22px; border-radius: 28px; gap: 0; }
+  .chal-card > .ic, .chal-card .n { display: none; }
+  .chal-card .b { gap: 10px; }
+  .chal-card .b b { font-size: 19px; }
+  .chal-card .track { display: block; flex: none; height: 8px; background: #fff; }
+  .chal-card .track i { background: #137A70; }
+  .chal-card .s { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .chal-card .s svg { color: var(--accent-deep); }
+}
