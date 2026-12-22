@@ -8,3 +8,7 @@ workers_dev = true
 [[kv_namespaces]]
 binding = "KV"
 id = "__KV_ID__"
+
+# Раз на 15 хв з 8:00 до 23:00 за Кіпром (UTC 6–20): відгук готовий, час писати.
+[triggers]
+crons = ["*/15 6-20 * * *"]

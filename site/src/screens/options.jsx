@@ -6,6 +6,7 @@ import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
 import { schedule, setSchedule } from '../schedule.js';
+import { pushReady, syncPush, testPush } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
@@ -148,15 +149,28 @@ function Reminders() {
   const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
   const [, force] = useState(0);
   const r = local('reminders', { write: true, cards: true, feedback: true });
+  const [msg, setMsg] = useState(null);
   const set = (k, v) => {
     setLocal('reminders', { ...r, [k]: v });
     force((x) => x + 1);
+    syncPush().catch(() => setMsg('Не вдалося зберегти вибір на сервері. Спробую ще раз пізніше.'));
   };
   async function ask() {
     try {
       await Notification.requestPermission();
+      await syncPush();
     } catch {}
     force((x) => x + 1);
+  }
+  async function test() {
+    setMsg('Надсилаю…');
+    try {
+      await syncPush();
+      const r = await testPush();
+      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано. Сповіщення має з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
+    } catch (e) {
+      setMsg(e.message);
+    }
   }
   let banner;
   if (!phone) banner = <Banner icon="bell" title="Лише на телефоні" sub="на ПК сповіщення не приходять" />;
@@ -173,7 +187,9 @@ function Reminders() {
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="одразу після перевірки" on={r.feedback} onChange={(v) => set('feedback', v)} />
-      <p class="ofoot">Про кінець терміну токена нагадаємо завжди, за 14 днів. Самі сповіщення запрацюють в одному з наступних оновлень.</p>
+      {phone && perm === 'granted' && pushReady() && <button class="btn outline sm otest" onClick={test}>Надіслати пробне сповіщення</button>}
+      {msg && <p class="ofoot">{msg}</p>}
+      <p class="ofoot">{pushReady() ? 'Картки нагадуватимуть, коли зʼявиться колода карток.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>
   );
 }

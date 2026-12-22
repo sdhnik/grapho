@@ -1,6 +1,6 @@
 // Γράφω service worker: оболонка застосунку працює без мережі.
 // Дані з grapho-data (приватний репозиторій) кешує сам застосунок, сюди вони не потрапляють.
-const SHELL = 'grapho-shell-v1';
+const SHELL = 'grapho-shell-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -58,4 +58,40 @@ self.addEventListener('fetch', (e) => {
   const path = rel(url);
   if (path.startsWith('assets/') || path.startsWith('icons/')) return e.respondWith(cacheFirst(req));
   e.respondWith(networkFirst(req));
+});
+
+// ---- Сповіщення з сервера Γράφω ----
+self.addEventListener('push', (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {
+    d = { body: e.data && e.data.text() };
+  }
+  e.waitUntil(
+    self.registration.showNotification(d.title || 'Γράφω', {
+      body: d.body || '',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: d.url || 'grapho',
+      data: { url: d.url || '#/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL('./' + (e.notification.data?.url || '#/'), self.registration.scope).href;
+  e.waitUntil(
+    (async () => {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of all) {
+        if (c.url.startsWith(self.registration.scope)) {
+          await c.focus();
+          return c.navigate(target);
+        }
+      }
+      return self.clients.openWindow(target);
+    })()
+  );
 });

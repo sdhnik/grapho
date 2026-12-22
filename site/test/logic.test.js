@@ -184,3 +184,21 @@ describe('повний відгук', () => {
     expect(it[0].variants).toHaveLength(3);
   });
 });
+
+import { dueNotices, nicosia } from '../../worker/src/notices.js';
+describe('сервер: сповіщення', () => {
+  const tasks = { '2026-12-24-2': { id: '2026-12-24-2', date: '2026-12-24', title_uk: 'Перепиши: мій день', minutes: 15 } };
+  const paths = ['feedback/D-01.json', 'feedback/X.json', 'tasks/2026-12-24-2.json'];
+  it('час Кіпру', () => {
+    expect(nicosia(new Date('2026-12-24T09:05:00Z'))).toEqual({ date: '2026-12-24', dow: 4, minutes: 665 });
+  });
+  it('новий відгук і «час писати» у вікні 15 хв', () => {
+    const n = dueNotices({ paths, tasks, seenFeedback: ['D-01'], now: new Date('2026-12-24T09:05:00Z') });
+    expect(n.map((x) => x.kind)).toEqual(['feedback', 'write']);
+    expect(n[1].data.url).toBe('#/write/2026-12-24-2');
+  });
+  it('на першому запуску й поза вікном — нічого; надіслане завдання не нагадує', () => {
+    expect(dueNotices({ paths, tasks, seenFeedback: null, now: new Date('2026-12-24T09:20:00Z') })).toEqual([]);
+    expect(dueNotices({ paths: [...paths, 'texts/2026-12-24-2/text.json'], tasks, seenFeedback: null, now: new Date('2026-12-24T09:05:00Z') })).toEqual([]);
+  });
+});

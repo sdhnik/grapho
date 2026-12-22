@@ -1,0 +1,35 @@
+// Сповіщення на телефоні через сервер Γράφω на Cloudflare (worker/).
+import { DEVICE, getGh, isPhone } from './gh.js';
+import { local } from './hooks.js';
+
+// Адреса воркера; порожня, поки сервер не розгорнуто.
+export const WORKER = typeof __WORKER__ !== 'undefined' ? __WORKER__ : '';
+export const pushReady = () => !!WORKER && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+async function call(path, body) {
+  const r = await fetch(WORKER + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${getGh().token || ''}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`Сервер: ${r.status}`);
+  return r.json();
+}
+
+// Підписати цей телефон (або оновити вибір нагадувань). Мовчки нічого не робить на ПК і без дозволу.
+export async function syncPush() {
+  if (!pushReady() || !isPhone() || Notification.permission !== 'granted' || !getGh().token) return false;
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const { key } = await call('/vapid');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
+  }
+  const prefs = local('reminders', { write: true, cards: true, feedback: true });
+  await call('/subscribe', { device: DEVICE, sub: sub.toJSON(), prefs });
+  return true;
+}
+
+export const testPush = () => call('/test', { device: DEVICE });

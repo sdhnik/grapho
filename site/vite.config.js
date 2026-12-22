@@ -14,7 +14,11 @@ const sha = (() => {
 export default defineConfig({
   base: './',
   plugins: [preact()],
-  define: { __BUILD__: JSON.stringify(`${new Date().toISOString().slice(0, 10)} · ${sha}`) },
+  define: {
+    __BUILD__: JSON.stringify(`${new Date().toISOString().slice(0, 10)} · ${sha}`),
+    // адреса сервера на Cloudflare (worker/), для сповіщень і сторінки викладача
+    __WORKER__: JSON.stringify(process.env.GRAPHO_WORKER || ''),
+  },
   build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
   test: { environment: 'node', include: ['test/**/*.test.js'] },
 });

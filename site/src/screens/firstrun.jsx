@@ -1,3 +1,4 @@
+import { syncPush } from '../push.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
 import { Icon, Logo } from '../icons.jsx';
@@ -378,6 +379,7 @@ function PhoneFirstRun({ done, current, rerender }) {
   async function allow() {
     try {
       if (typeof Notification !== 'undefined') await Notification.requestPermission();
+      await syncPush();
     } catch {}
     mark('notify', 'asked');
     rerender();
