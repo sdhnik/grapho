@@ -226,3 +226,26 @@ describe('читання', () => {
     expect([...usedAnswers(t, { 0: 'Δ', 1: 'Ε' }, 1)].sort()).toEqual(['Α', 'Δ']);
   });
 });
+
+import { findBlankCrop } from '../src/photo.js';
+describe('обрізання по мітках бланка', () => {
+  // синтетичний бланк 300×420: білий папір, чотири L-мітки, текст посередині
+  const W = 300, H = 420, g = new Uint8Array(W * H).fill(230);
+  const box = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j * W + i] = 20; };
+  const L = (x, y, sx, sy) => { const s = 16, t = 4; box(sx > 0 ? x : x - s, sy > 0 ? y : y - t, s, t); box(sx > 0 ? x : x - t, sy > 0 ? y : y - s, t, s); };
+  L(30, 40, 1, 1); L(270, 40, -1, 1); L(30, 390, 1, -1); L(270, 390, -1, -1);
+  for (let r = 0; r < 8; r++) box(60, 120 + r * 20, 180, 2);
+  it('знаходить мітки й дає рамку трохи ширшу за них', () => {
+    const c = findBlankCrop(g, W, H);
+    expect(c).not.toBeNull();
+    expect(c.x * W).toBeLessThanOrEqual(30);
+    expect((c.x + c.w) * W).toBeGreaterThanOrEqual(270);
+    expect(c.y * H).toBeLessThanOrEqual(40);
+    expect((c.y + c.h) * H).toBeGreaterThanOrEqual(390);
+  });
+  it('без однієї мітки не обрізає', () => {
+    const g2 = g.slice();
+    for (let j = 370; j < 395; j++) for (let i = 245; i < 275; i++) g2[j * W + i] = 230;
+    expect(findBlankCrop(g2, W, H)).toBeNull();
+  });
+});
