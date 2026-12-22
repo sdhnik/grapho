@@ -93,7 +93,7 @@ textarea{width:100%;min-height:110px;border:1px solid #E6EAEA;border-radius:14px
 <h1>Αξιολόγηση γραπτού · ${esc(sc.title)}</h1>
 <p class="meta">${esc(meta)}</p>
 <div class="grid">
-<section><p class="lbl">Χειρόγραφο</p>${pages.map((_, i) => `<a class="photo" href="#" data-i="${i}"><img src="/t/${key}/p/${i + 1}" alt="Σελίδα ${i + 1}" loading="lazy"></a>`).join('<div style="height:10px"></div>') || '<p class="hint">Δεν υπάρχει φωτογραφία.</p>'}
+<section><p class="lbl">Χειρόγραφο</p>${pages.map((pg, i) => `<a class="photo" href="#" data-i="${i}" data-v="${String(pg.sha).slice(0, 8)}"><img src="/t/${key}/p/${i + 1}?v=${String(pg.sha).slice(0, 8)}" alt="Σελίδα ${i + 1}" loading="lazy"></a>`).join('<div style="height:10px"></div>') || '<p class="hint">Δεν υπάρχει φωτογραφία.</p>'}
 ${pages.length ? '<a class="full" href="#" data-i="0">Άνοιγμα σε πλήρη οθόνη</a>' : ''}</section>
 <section><p class="lbl">Κείμενο από αναγνώριση</p><div class="text" id="tx">${transcript}</div><div class="text" id="txm" hidden>${marked}</div>
 ${corr.length ? `<label class="sw"><input type="checkbox" id="showc"> Εμφάνιση διορθώσεων στο κείμενο</label>
@@ -109,7 +109,7 @@ ${corr.length ? `<label class="sw"><input type="checkbox" id="showc"> Εμφάν
 <script>
 const sc=document.getElementById('showc');if(sc)sc.onchange=()=>{document.getElementById('corr').hidden=!sc.checked;document.getElementById('tx').hidden=sc.checked;document.getElementById('txm').hidden=!sc.checked};
 document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
-document.querySelectorAll('[data-i]').forEach(a=>a.onclick=e=>{e.preventDefault();document.getElementById('lbi').src='/t/${key}/p/'+(+a.dataset.i+1);document.getElementById('lb').classList.add('on')});
+document.querySelectorAll('[data-i]').forEach(a=>a.onclick=e=>{e.preventDefault();document.getElementById('lbi').src='/t/${key}/p/'+(+a.dataset.i+1)+'?v='+(document.querySelector('.photo[data-i="'+a.dataset.i+'"]')?.dataset.v||'');document.getElementById('lb').classList.add('on')});
 document.getElementById('lbx').onclick=()=>document.getElementById('lb').classList.remove('on');
 document.getElementById('sv').onclick=async()=>{const ok=document.getElementById('ok');const v=parseFloat(document.getElementById('sc').value.replace(',','.'));if(isNaN(v)||v<0||v>${sc.max}){ok.className='ok err';ok.textContent='Βάλτε βαθμό από 0 έως ${sc.max}.';return}
 const b=document.getElementById('sv');b.disabled=true;ok.className='ok';ok.textContent='Αποθήκευση…';
