@@ -11,7 +11,7 @@ import { isLocked } from '../status.js';
 import { LETTERS, RTYPES, TF, fmtSec, lookup, scoreReading, scored, tokenize, usedAnswers, verdict, wordKey } from '../reading.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
-function useWide() {
+export function useWide() {
   const [w, setW] = useState(wide());
   useEffect(() => {
     const on = () => setW(wide());
@@ -69,7 +69,7 @@ function Body({ text, phrases, sel, onTap, quotes = [], gaps }) {
   return <>{parts.map((p) => (p.hl ? <mark class="rd-hl">{render(p.t)}</mark> : render(p.t)))}</>;
 }
 
-function TextCards({ task, sel, onTap, quotes, gaps }) {
+export function TextCards({ task, sel, onTap, quotes, gaps }) {
   return (
     <div class="rd-texts" lang="el">
       {task.texts.map((x) => (
@@ -89,17 +89,17 @@ const TapHint = () => (
 );
 
 // ---- питання ----
-function Instruction({ task, tr, setTr }) {
+export function Instruction({ task, tr, setTr, noTr }) {
   return (
     <>
       <p class="rd-instr" lang="el">{task.instruction_el}</p>
       {tr && task.instruction_uk && <p class="rd-instr-uk">{task.instruction_uk}</p>}
-      <button class="btn outline rd-tr" onClick={() => setTr(!tr)}>{tr ? 'Сховати переклад' : 'Показати переклад'}</button>
+      {!noTr && <button class="btn outline rd-tr" onClick={() => setTr(!tr)}>{tr ? 'Сховати переклад' : 'Показати переклад'}</button>}
     </>
   );
 }
 
-function TfItems({ task, answers, set, tr }) {
+export function TfItems({ task, answers, set, tr }) {
   const ex = task.items.find((it) => it.example);
   return (
     <div class="rd-list">
@@ -145,7 +145,7 @@ function ChoiceItem({ it, n, picked, onPick, ex, tr, sel, onTap, phrases }) {
   );
 }
 
-function ChoiceItems({ task, answers, set, tr, sel, onTap }) {
+export function ChoiceItems({ task, answers, set, tr, sel, onTap }) {
   const ex = task.items.find((it) => it.example);
   return (
     <div class="rd-choices">
@@ -168,7 +168,7 @@ function EndingList({ task, answers, i, onPick }) {
   );
 }
 
-function MatchItems({ task, answers, set, desk }) {
+export function MatchItems({ task, answers, set, desk }) {
   const [open, setOpen] = useState(null);
   const ex = task.items.find((it) => it.example);
   const endText = (k) => task.endings.find((e) => e.k === k)?.t;
@@ -211,7 +211,7 @@ function MatchItems({ task, answers, set, desk }) {
   );
 }
 
-function GapsBank({ task, answers, cur, set }) {
+export function GapsBank({ task, answers, cur, set }) {
   const used = usedAnswers(task, answers, cur);
   return (
     <div class="rd-bank-wrap">
