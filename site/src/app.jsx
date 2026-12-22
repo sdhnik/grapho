@@ -7,7 +7,8 @@ import { Icon, Logo } from './icons.jsx';
 import { Home } from './screens/home.jsx';
 import { Write } from './screens/write.jsx';
 import { Sent } from './screens/sent.jsx';
-import { Feedback } from './screens/feedback.jsx';
+import { Corrected, Feedback } from './screens/feedback.jsx';
+import { flushOut } from './outbox.js';
 import { Practice } from './screens/practice.jsx';
 import { Options } from './screens/options.jsx';
 import { Blank } from './screens/blank.jsx';
@@ -24,7 +25,7 @@ const NAV = [
 
 function Nav({ hash }) {
   const top = '#/' + (hash.slice(2).split(/[/?]/)[0] || '');
-  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback'].includes(top) : top === h);
+  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : top === h);
   return (
     <nav class="nav" aria-label="Розділи">
       <div class="brand"><Logo size={36} /> Γράφω</div>
@@ -56,11 +57,13 @@ export function App() {
   useEffect(() => {
     loadSnapshot();
     loadQueue().then(() => flush());
+    flushOut();
     refresh();
     const vis = () => {
       if (document.visibilityState === 'visible') {
         refresh();
         flush();
+        flushOut();
       }
     };
     const online = () => flush();
@@ -85,6 +88,7 @@ export function App() {
     case 'write': screen = <Write id={r.arg} />; break;
     case 'sent': screen = <Sent id={r.arg} />; break;
     case 'feedback': screen = <Feedback id={r.arg} />; break;
+    case 'corrected': screen = <Corrected id={r.arg} />; break;
     case 'practice': screen = <Practice />; break;
     case 'options': screen = <Options />; break;
     case 'progress': screen = <Later title="Прогрес" text="Прогноз на іспит, графік, головні помилки й медалі з'являться, коли назбирається кілька відгуків." />; break;
@@ -92,7 +96,7 @@ export function App() {
     default: screen = <Home />;
   }
   // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
-  const focus = ['write', 'sent', 'feedback'].includes(r.name);
+  const focus = ['write', 'sent', 'feedback', 'corrected'].includes(r.name);
   return (
     <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />
