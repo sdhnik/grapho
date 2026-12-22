@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header, fmtDay, fmtTime, plural, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
-import { feedbackFor, pagesOf, taskById, tasks, teacherFor } from '../data.js';
+import { canClean, cleanId, feedbackFor, pagesOf, taskById, tasks, teacherFor } from '../data.js';
+import { statusCtx } from '../ctx.js';
+import { taskState } from '../status.js';
 import { DEVICE, blobImage } from '../gh.js';
-import { groupKind, marks } from '../marks.js';
-import { bare, sameAnswer } from '../greek.js';
+import { correctedText, groupKind, marks } from '../marks.js';
+import { bare, countWords, sameAnswer } from '../greek.js';
 import { fixItems, stepCounts } from '../fixcheck.js';
 import { putOut } from '../outbox.js';
 import { WORKER, revokeShare, shareText } from '../push.js';
@@ -350,6 +352,7 @@ export function Feedback({ id }) {
         <main class="main"><div class="card muted">Відгуку ще немає.</div></main>
       </>
     );
+  if (task?.clean_of) return <CleanFeedback id={id} task={task} fb={fb} />;
   const pages = pagesOf(id);
   const items = fixItems(fb);
   const n = items.length;
@@ -425,7 +428,7 @@ export function Feedback({ id }) {
                 {n > 0 && nextOpen >= 0 ? (
                   <button class="btn grey" onClick={() => setSel(nextOpen)}>Виправлений текст</button>
                 ) : (
-                  <a class="btn" href={n > 0 ? `#/corrected/${encodeURIComponent(id)}` : '#/'}>{n > 0 ? 'Виправлений текст' : 'На головну'}</a>
+                  <a class="btn" href={n > 0 || canClean(task) ? `#/corrected/${encodeURIComponent(id)}` : '#/'}>{canClean(task) ? 'Дописати й переписати' : n > 0 ? 'Виправлений текст' : 'На головну'}</a>
                 )}
               </div>
             </div>
@@ -439,14 +442,34 @@ export function Feedback({ id }) {
 }
 
 // Виправлений текст: розшифровка з усіма правками; зразок — для текстів з кроку 2.
-export function Corrected({ id }) {
+// Слово з правкою: закреслено, як було, поруч правильно
+function FixedText({ fb }) {
+  const corr = fb.corrections || [];
+  const parts = marks(fb.transcript || '', corr, []);
+  const fixFor = (text) => corr.find((c) => bare(c.wrote) === bare(text));
+  return (
+    <div class="transcript" lang="el">
+      {parts.map((p) => {
+        const f = p.kind && fixFor(p.text);
+        const tail = f ? (p.text.match(/[^\p{L}\p{N}]+$/u) || [''])[0] : '';
+        return f ? <><s class="was">{p.text.slice(0, p.text.length - tail.length)}</s> <ins class="now">{f.correct}</ins>{tail}</> : p.text;
+      })}
+    </div>
+  );
+}
+
+const altLine = (alts) =>
+  alts.map((a, i) => (
+    <>{i ? ' ' : ''}<b lang="el" class="alt-w">{a.wrote}</b> не помилка: <b lang="el">{a.correct}</b> теж правильно, це інший варіант.</>
+  ));
+
+export function Corrected({ id, q }) {
   useStore();
   const fb = feedbackFor(id);
   const task = taskById(id);
   if (!fb) return <><Header title="Виправлений текст" back="#/" /><main class="main"><div class="card muted">Відгуку ще немає.</div></main></>;
+  if (canClean(task)) return <CleanCopy id={id} task={task} fb={fb} q={q} />;
   const corr = fb.corrections || [];
-  const parts = marks(fb.transcript || '', corr, []);
-  const fixFor = (text) => corr.find((c) => bare(c.wrote) === bare(text));
   const step1 = ['copy', 'accents', 'diagnostic'].includes(task?.kind);
   return (
     <>
@@ -454,19 +477,178 @@ export function Corrected({ id }) {
       <main class="main fb-main">
         <div class="fb-corrected">
           <div class="fb-hint"><Icon name="check" size={18} /><span>{corr.length} {plural(corr.length, 'виправлення', 'виправлення', 'виправлень')}: закреслено, як було, поруч правильно.</span></div>
-          <div class="transcript" lang="el">
-            {parts.map((p) => {
-              const f = p.kind && fixFor(p.text);
-              const tail = f ? (p.text.match(/[^\p{L}\p{N}]+$/u) || [''])[0] : '';
-              return f ? <><s class="was">{p.text.slice(0, p.text.length - tail.length)}</s> <ins class="now">{f.correct}</ins>{tail}</> : p.text;
-            })}
-          </div>
+          <FixedText fb={fb} />
           {fb.model_text && !step1 && (
             <div class="card"><h2>Зразок</h2><div class="source" lang="el">{fb.model_text}</div></div>
           )}
           <div class="fb-bar">
-            <span>{step1 ? 'Наступне завдання — за розкладом.' : 'Після чистовика Claude покаже орієнтовний бал.'}</span>
+            <span>Наступне завдання — за розкладом.</span>
             <a class="btn" href="#/">На головну</a>
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}
+
+// «Дописати й переписати»: виправлений текст + що дописати; зразок відкривається після чистовика
+function CleanCopy({ id, task, fb, q }) {
+  const cid = cleanId(id);
+  const cfb = feedbackFor(cid);
+  const cst = taskState(cid, statusCtx());
+  const [tab, setTab] = useState(q?.get?.('tab') === 'sample' ? 'sample' : 'text');
+  const [ticks, setTicks] = useState(() => local(`clean.${id}`, []));
+  const tick = (i) => { const v = ticks.includes(i) ? ticks.filter((x) => x !== i) : [...ticks, i]; setTicks(v); setLocal(`clean.${id}`, v); };
+  const items = fixItems(fb);
+  const corr = fb.corrections || [];
+  const alts = fb.alternatives || [];
+  const words = countWords(correctedText(fb));
+  const [lo, hi] = task.words_range || [0, 0];
+  const cc = fb.content_card || {};
+  const hints = fb.expand?.length ? fb.expand : [...(cc.missing_points || []).map((p) => `Пункт: ${p}`), ...(cc.linkers_hint ? [cc.linkers_hint] : [])];
+  const unlocked = cst !== 'open';
+  const base = `#/write/${encodeURIComponent(cid)}`;
+  const go = (h) => (e) => { e.preventDefault(); location.hash = h; };
+  return (
+    <>
+      <Header title="Дописати й переписати" meta={`${taskTitle(task)} · пройдено ${items.length} з ${items.length}`} back={`#/feedback/${encodeURIComponent(id)}`} />
+      <main class="main fb-main">
+        <div class="fb-corrected cc-wrap">
+          <div class="ty-mode cc-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'text'} class={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Виправлений текст</button>
+            <button role="tab" aria-selected={tab === 'sample'} class={tab === 'sample' ? 'on' : ''} onClick={() => setTab('sample')}><Icon name="timer" size={16} />Зразок</button>
+          </div>
+          {tab === 'text' ? (
+            <>
+              <div class="cc-info">
+                <b>{corr.length} {plural(corr.length, 'виправлення', 'виправлення', 'виправлень')} з карток.</b>{alts.length ? <> {altLine(alts)}</> : null}
+              </div>
+              {(lo > 0 || hints.length > 0) && (
+                <div class="cc-todo">
+                  <div class="cc-todo-h">{lo ? `Допиши до ${lo}–${hi} слів · зараз ${words}` : 'Що дописати'}</div>
+                  {hints.map((h, i) => (
+                    <label class="cc-check"><input type="checkbox" checked={ticks.includes(i)} onChange={() => tick(i)} /><span>{h}</span></label>
+                  ))}
+                </div>
+              )}
+              <FixedText fb={fb} />
+            </>
+          ) : unlocked && fb.model_text ? (
+            <div class="transcript" lang="el">{fb.model_text}</div>
+          ) : (
+            <div class="cc-locked">
+              <div class="transcript cc-blur" lang="el" aria-hidden="true">{fb.model_text || fb.transcript}</div>
+              <div class="cc-lock-card">
+                <Icon name="timer" size={26} />
+                <b>{unlocked ? 'Зразка до цього завдання немає' : 'Зразок відкриється після чистовика'}</b>
+                <span>{unlocked ? 'Порівняй чистовик із виправленим текстом.' : 'Так ти напишеш своє, а не перекажеш готовий текст.'}</span>
+              </div>
+            </div>
+          )}
+          <div class="fb-bar cc-bar">
+            {cst === 'open' ? (
+              <>
+                <span>Після чистовика Claude покаже орієнтовний бал. У прогноз він не йде.</span>
+                <div class="cc-btns">
+                  <a class="btn" href={`${base}?hand=1`} onClick={go(`${base}?hand=1`)}><Icon name="pen" size={18} />Від руки</a>
+                  <a class="btn secondary" href={`${base}?kbd=1`} onClick={go(`${base}?kbd=1`)}><Icon name="cards" size={18} />Набрати</a>
+                </div>
+              </>
+            ) : cfb ? (
+              <>
+                <span>Чистовик перевірено: орієнтовно {indic(cfb)}.</span>
+                <a class="btn" href={`#/feedback/${encodeURIComponent(cid)}`}>Відгук на чистовик</a>
+              </>
+            ) : (
+              <>
+                <span>Чистовик надіслано. Відгук прийде після перевірки.</span>
+                <a class="btn secondary" href="#/">На головну</a>
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}
+
+const indic = (f) => {
+  const x = f.indicative || {};
+  if (x.max) return `${fmtNum(x.score)}/${x.max}`;
+  const p = x.percent ?? f.score?.percent;
+  return p != null ? `${p}%` : '—';
+};
+const fmtNum = (n) => String(n ?? '—').replace('.', ',');
+
+// Відгук на чистовик: орієнтовний бал, нові речення, нові помилки й інші варіанти
+function CleanFeedback({ id, task, fb }) {
+  const base = task.clean_of;
+  const x = fb.indicative || {};
+  const corr = fb.corrections || [];
+  const alts = fb.alternatives || [];
+  const spans = (fb.new_spans || []).filter(Boolean);
+  const [sel, setSel] = useState(0);
+  const prev = x.prev != null ? (x.max ? `${fmtNum(x.prev)}/${x.max}` : `${x.prev}%`) : null;
+  // підсвітка: нові речення, помилки, інші варіанти
+  const text = fb.transcript || '';
+  const segs = [];
+  {
+    const marksAt = [];
+    for (const sp of spans) { const i = text.indexOf(sp); if (i >= 0) marksAt.push({ a: i, b: i + sp.length, k: 'new' }); }
+    const words = [...corr.map((c, j) => ({ w: c.wrote, k: 'err', j })), ...alts.map((c) => ({ w: c.wrote, k: 'alt' }))];
+    for (const w of words) {
+      if (!w.w) continue;
+      const re = new RegExp(`(^|[^\\p{L}])(${w.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=[^\\p{L}]|$)`, 'u');
+      const m = re.exec(text);
+      if (m) marksAt.push({ a: m.index + m[1].length, b: m.index + m[1].length + m[2].length, k: w.k, j: w.j, inner: true });
+    }
+    const pts = [...new Set([0, text.length, ...marksAt.flatMap((m) => [m.a, m.b])])].sort((p, q) => p - q);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const inNew = marksAt.some((m) => m.k === 'new' && m.a <= a && m.b >= b);
+      const w = marksAt.find((m) => m.inner && m.a <= a && m.b >= b);
+      segs.push({ t: text.slice(a, b), n: inNew, k: w?.k, j: w?.j });
+    }
+  }
+  const c = corr[sel];
+  return (
+    <>
+      <Header title="Відгук на чистовик" meta={`${taskTitle(taskById(base))}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}`} back={`#/corrected/${encodeURIComponent(base)}`} />
+      <main class="main fb-main">
+        <div class="cc-score">
+          <div class="cc-num">
+            <span class="cc-k">орієнтовно</span>
+            <span class="cc-v">{x.max ? <>{fmtNum(x.score)}<small>/{x.max}</small></> : <>{x.percent ?? fb.score?.percent ?? '—'}<small>%</small></>}</span>
+            {prev && <span class="cc-k">було {prev}</span>}
+          </div>
+          <div class="cc-why">
+            {x.note_uk && <p>{x.note_uk}</p>}
+            <p class="cc-k">У прогноз не йде: це тренування.</p>
+          </div>
+        </div>
+        <div class="chips cc-chips">
+          {spans.length > 0 && <span class="cc-chip k-new">нове</span>}
+          {corr.length > 0 && <span class="cc-chip k-err">{plural(corr.length, 'помилка', 'помилки', 'помилок')} {corr.length}</span>}
+          {alts.length > 0 && <span class="cc-chip k-alt">інший варіант {alts.length}</span>}
+        </div>
+        <div class="transcript cc-text" lang="el">
+          {segs.map((g) => {
+            const inner = g.k === 'err' ? <button class={`cc-err${g.j === sel ? ' on' : ''}`} onClick={() => setSel(g.j)}>{g.t}</button> : g.k === 'alt' ? <span class="cc-alt">{g.t}</span> : g.t;
+            return g.n ? <mark class="cc-new">{inner}</mark> : inner;
+          })}
+        </div>
+        {c && (
+          <div class="cc-card">
+            <div class="cc-card-h">{c.group}{spans.some((sp) => sp.includes(c.wrote)) ? ' · нове речення' : ''}</div>
+            <div class="cc-card-w" lang="el"><s>{c.wrote}</s> → <b>{c.correct}</b></div>
+            {c.rule_uk && <p>{c.rule_uk}{(fb.cards || []).some((k) => k.wrote === c.wrote) ? ' Слово піде в картки.' : ''}</p>}
+          </div>
+        )}
+        {corr.length === 0 && <div class="fb-clean"><Icon name="check" size={20} />Нових помилок немає.</div>}
+        <div class="fb-bar cc-bar">
+          <div class="cc-btns">
+            <a class="btn outline" href={`#/corrected/${encodeURIComponent(base)}?tab=sample`}>Відкрити зразок</a>
+            <a class="btn" href="#/">Готово</a>
           </div>
         </div>
       </main>

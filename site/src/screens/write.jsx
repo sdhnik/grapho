@@ -135,6 +135,7 @@ export function Write({ id, q }) {
           task: id,
           step: task.step,
           input: 'photo',
+          ...(task.clean_of ? { clean_of: task.clean_of } : {}),
           pages: pages.map((_, i) => `page-${i + 1}.jpg`),
           started_at: started.current,
           submitted_at: now,
@@ -173,10 +174,10 @@ export function Write({ id, q }) {
             </div>
             {showTr && <p class="sub" style={{ marginTop: 0 }}>{task.translation_uk}</p>}
             </div>
-            {['message', 'minitext', 'sentences'].includes(task.kind) && (
+            {(['message', 'minitext', 'sentences'].includes(task.kind) || task.clean_of) && (
               <div class="ty-mode ty-mode-hand" role="tablist">
                 <span role="tab" aria-selected="true" class="on"><Icon name="pen" size={16} />Від руки</span>
-                <a role="tab" href={`#/write/${encodeURIComponent(id)}`} onClick={(e) => { e.preventDefault(); navReplace(`#/write/${encodeURIComponent(id)}`); }}><Icon name="cards" size={16} />Клавіатура</a>
+                <a role="tab" href={`#/write/${encodeURIComponent(id)}?kbd=1`} onClick={(e) => { e.preventDefault(); navReplace(`#/write/${encodeURIComponent(id)}?kbd=1`); }}><Icon name="cards" size={16} />Клавіатура</a>
               </div>
             )}
             {task.tips_uk?.length > 0 && (

@@ -93,7 +93,7 @@ export function App() {
     case 'write': screen = <Write id={r.arg} q={r.q} />; break;
     case 'sent': screen = <Sent id={r.arg} />; break;
     case 'feedback': screen = <Feedback id={r.arg} />; break;
-    case 'corrected': screen = <Corrected id={r.arg} />; break;
+    case 'corrected': screen = <Corrected id={r.arg} q={r.q} />; break;
     case 'practice': screen = <Practice />; break;
     case 'read': screen = <Read id={r.arg} />; break;
     case 'readres': screen = <ReadResult id={r.arg} />; break;

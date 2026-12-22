@@ -105,6 +105,7 @@ async function submit(task, d, payload) {
       seconds: Math.round((Date.now() - new Date(d.started)) / 1000),
       device: DEVICE,
       app: BUILD,
+      ...(task.clean_of ? { clean_of: task.clean_of } : {}),
       ...payload,
     },
   });
@@ -193,7 +194,7 @@ export function TypeSentences({ task }) {
 export function TypeText({ task }) {
   const labels = task.labels?.length ? task.labels : [null];
   const points = task.points_el || [];
-  const [d, save, clear] = useDraft(task.id, { parts: labels.map(() => ''), checked: [] });
+  const [d, save, clear] = useDraft(task.id, { parts: labels.map((_, i) => (i === 0 ? task.prefill || '' : '')), checked: [] });
   const [cur, setCur] = useState(0);
   const [open, setOpen] = useState(false);
   const [tr, setTr] = useState(false);

@@ -393,3 +393,17 @@ describe('sim', () => {
     expect(writingTotal({ score: { points: 8 } }, null)).toBe(null);
   });
 });
+
+describe('чистовик', () => {
+  it('correctedText підставляє правки й зберігає розділові знаки', async () => {
+    const { correctedText } = await import('../src/marks.js');
+    const fb = { transcript: 'Σ\' ευχαριστω πολύ! Το Σαββατο, [?] ελα.', corrections: [{ wrote: 'ευχαριστω', correct: 'ευχαριστώ', group: 'наголос' }, { wrote: 'Σαββατο,', correct: 'Σάββατο', group: 'наголос' }] };
+    expect(correctedText(fb)).toBe('Σ\' ευχαριστώ πολύ! Το Σάββατο, ελα.');
+  });
+  it('kbd=1 відкриває клавіатуру навіть для листа', async () => {
+    const { isTyped } = await import('../src/typed.js');
+    expect(isTyped({ kind: 'letter' }, new URLSearchParams('kbd=1'))).toBe(true);
+    expect(isTyped({ kind: 'letter' }, new URLSearchParams(''))).toBe(false);
+    expect(isTyped({ kind: 'message' }, new URLSearchParams('hand=1'))).toBe(false);
+  });
+});
