@@ -6,7 +6,7 @@ import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref, isLocked, sentAt, taskState } from '../status.js';
-import { feedbackFor, program, readingTasks } from '../data.js';
+import { feedbackFor, program, readingTasks, teacherFor } from '../data.js';
 import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
@@ -111,6 +111,7 @@ export function Practice() {
                         <div class="orow-title">{taskTitle(t)}</div>
                         <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.sample ? 'пробний' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
                       </div>
+                      {teacherFor(t.id) && <span class="tchip" title="Оцінено викладачем"><Icon name="check" size={14} width={2.6} />викладач {teacherFor(t.id).score}/{teacherFor(t.id).max}</span>}
                       {score(fb) && <span class="mt-score">{score(fb)}</span>}
                       <span class="chev"><Icon name="chev" size={18} /></span>
                     </a>

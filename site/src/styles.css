@@ -797,3 +797,6 @@ button.tf-b.on:hover { background: #2C3134; }
 .thumb button.rot { right: 40px; }
 .thumb button:disabled { opacity: .5; }
 .rd-miss { display: block; font-size: 12px; font-weight: 700; color: var(--ink-3); margin-top: 2px; }
+/* Позначка «оцінено викладачем» */
+.tchip { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12px; font-weight: 800; color: var(--accent-deep); background: var(--accent-soft); border-radius: 999px; padding: 4px 9px; white-space: nowrap; }
+.cont-card .tchip { margin-top: 6px; }
