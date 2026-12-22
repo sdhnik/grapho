@@ -7,6 +7,8 @@ import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, 
 import { data, feedbackFor, program, teacherFor } from '../data.js';
 import { stepFor } from '../program.js';
 import { fixItems } from '../fixcheck.js';
+import { deckState } from './cards.jsx';
+import { nextReading } from './read.jsx';
 
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -41,6 +43,7 @@ function Week({ ctx }) {
   const s = schedule();
   const start = program()?.start || '2026-12-21';
   const sentDays = new Set(ctx.tasks.map((t) => sentAt(t.id, ctx)).filter(Boolean).map((iso) => isoDate(new Date(iso))));
+  const cardDays = new Set(deckState().answers.map((a) => isoDate(new Date(a.at))));
   return (
     <>
       <div class="week" role="list" aria-label="Цей тиждень">
@@ -48,10 +51,10 @@ function Week({ ctx }) {
           const iso = isoDate(d);
           const writing = isWritingDay(d, s);
           const lesson = isLessonDay(d, s);
-          const done = sentDays.has(iso);
+          const done = sentDays.has(iso) || (!writing && cardDays.has(iso));
           const missed = writing && !done && iso < today && iso >= start;
           const isToday = iso === today;
-          const tip = done ? 'Текст написано' : missed ? 'Пропущено, тема переходить далі' : writing ? `Текст о ${s.writing[d.getDay()]}` : lesson ? 'Урок з викладачем' : 'Картки, 3 хв';
+          const tip = done ? (writing ? 'Текст написано' : 'Картки пройдено') : missed ? 'Пропущено, тема переходить далі' : writing ? `Текст о ${s.writing[d.getDay()]}` : lesson ? 'Урок з викладачем' : 'Картки, 3 хв';
           const cls = done ? 'done' : missed ? 'missed' : isToday ? 'today' : writing && iso > today ? 'planned' : '';
           return (
             <div role="listitem" class={`day ${cls}`} title={tip} aria-label={`${WD[i]} ${d.getDate()}: ${tip}`}>
@@ -203,6 +206,31 @@ function Waiting({ ctx, task, hero }) {
   );
 }
 
+// «Практика на сьогодні»: картки й читання (макет Desktop; на телефоні — дві плитки, макет Main)
+function TodayPractice() {
+  const { session } = deckState();
+  const rd = nextReading();
+  const n = session.all.length;
+  const qn = rd ? (rd.items || []).length : 0;
+  return (
+    <div class="today-card">
+      <div class="sec-label">Практика на сьогодні</div>
+      <div class="today-rows">
+        <a class="today-row" href={n ? '#/cardrun' : '#/cards'}>
+          <Icon name="cards" size={20} />
+          <b>Картки</b>
+          <span>{n ? `${n} · ${Math.max(1, Math.round(n * 0.4))} хв` : 'усе пройдено'}</span>
+        </a>
+        <a class="today-row" href={rd ? `#/read/${rd.id}` : '#/practice'}>
+          <Icon name="book" size={20} />
+          <b>Читання</b>
+          <span>{rd ? `${qn} · ${rd.minutes || 5} хв` : 'немає на сьогодні'}</span>
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function Home() {
   useStore();
   const ctx = statusCtx();
@@ -217,7 +245,7 @@ export function Home() {
           <div class="hello" lang="el">{greeting()}!</div>
           <div class="date">{fmtLong(now)}{step ? ` · Крок ${step.n}` : ''}</div>
         </div>
-        <span class="top-chip">{daysToExam()} днів до іспиту</span>
+        <span class="top-chip">{nDays(daysToExam())} до іспиту</span>
       </div>
       <SyncNote />
       <div class="home-grid">
@@ -227,7 +255,7 @@ export function Home() {
           <Week ctx={ctx} />
         </div>
       </div>
-      <div class="home-bottom"><Continue ctx={ctx} /></div>
+      <div class="home-bottom"><Continue ctx={ctx} /><TodayPractice /></div>
     </main>
   );
 }
