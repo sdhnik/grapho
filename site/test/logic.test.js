@@ -301,3 +301,19 @@ describe('нагадування про картки', () => {
     expect(dueNotices({ paths: ['state/cards-log/phone-a/2026-12-23.json'], tasks: {}, now }).map((n) => n.kind)).not.toContain('cards');
   });
 });
+
+import { isTyped, sentenceCount } from '../src/typed.js';
+describe('typed', () => {
+  it('крок 2 і 3 — клавіатура, якщо не вибрано від руки', () => {
+    expect(isTyped({ kind: 'sentences' })).toBe(true);
+    expect(isTyped({ kind: 'message', mode: 'hand' })).toBe(false);
+    expect(isTyped({ kind: 'message' }, new URLSearchParams('hand=1'))).toBe(false);
+    expect(isTyped({ kind: 'copy' })).toBe(false);
+    expect(isTyped({ kind: 'letter', mode: 'keyboard' })).toBe(true);
+  });
+  it('рахує речення', () => {
+    expect(sentenceCount('Γεια σου! Τι κάνεις; Είμαι καλά')).toBe(3);
+    expect(sentenceCount('')).toBe(0);
+    expect(sentenceCount('Ευχαριστώ.')).toBe(1);
+  });
+});

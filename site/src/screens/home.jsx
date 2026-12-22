@@ -9,6 +9,7 @@ import { stepFor } from '../program.js';
 import { fixItems } from '../fixcheck.js';
 import { deckState } from './cards.jsx';
 import { nextReading } from './read.jsx';
+import { isTyped } from './type.jsx';
 
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -103,9 +104,9 @@ function Continue({ ctx }) {
   );
 }
 
-const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
 
-const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
+const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
 
 function TaskHero({ task, when, primary = true, locked = false }) {
   return (

@@ -73,6 +73,10 @@ const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 
 const DAYS_FULL = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота'];
 export const fmtLong = (d) => `${DAYS_FULL[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 export const KIND_META = { copy: 'від руки', accents: 'від руки', diagnostic: 'від руки · перевірка почерку' };
-export const taskMeta = (t) => (t.kind === 'diagnostic' ? 'перед стартом · від руки' : t.sample ? 'пробний текст · від руки' : t.optional ? 'додатково · від руки' : `крок ${t.step ?? 1} · від руки`);
+const typedKind = (t) => (['sentences', 'message', 'minitext'].includes(t.kind) ? t.mode !== 'hand' : t.mode === 'keyboard');
+export const taskMeta = (t) => {
+  const how = typedKind(t) ? 'клавіатура' : 'від руки';
+  return t.kind === 'diagnostic' ? 'перед стартом · від руки' : t.sample ? `пробний текст · ${how}` : t.optional ? `додатково · ${how}` : `крок ${t.step ?? 1} · ${how}`;
+};
 
 export { plural, nWords, nDays, nCards } from '../plural.js';

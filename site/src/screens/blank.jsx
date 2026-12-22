@@ -1,4 +1,4 @@
-import { stripAccents } from '../greek.js';
+import { shown } from './write.jsx';
 import { useStore } from '../hooks.js';
 import { tasks } from '../data.js';
 
@@ -9,11 +9,15 @@ import { tasks } from '../data.js';
 // Джерело — grapho-data tasks/D-01.json; якщо там текст зміниться, береться він.
 const D01_FALLBACK = { id: 'D-01', code: 'D-01', kind: 'diagnostic', source_text: 'Αγαπητή Άννα,\nΕίμαι στη Λευκωσία με την οικογένειά μου. Ο καιρός είναι ωραίος και κάθε πρωί πίνουμε καφέ στη θάλασσα. Το απόγευμα περπατάμε στο κέντρο. Εδώ όλα είναι πολύ ήσυχα. Θα σου γράψω ξανά την Κυριακή.\nΦιλιά,\nΆλεξ' };
 
-const SAMPLE_KINDS = ['diagnostic', 'copy', 'accents'];
+const SAMPLE_KINDS = ['diagnostic', 'copy', 'accents', 'sentences', 'message', 'minitext', 'letter'];
 const INSTR = {
   diagnostic: 'Перепиши текст від руки на лініях нижче. Звичайним почерком, без поспіху, з усіма наголосами.',
   copy: 'Перепиши текст від руки на лініях нижче, літера в літеру, з усіма наголосами.',
   accents: 'Перепиши текст від руки на лініях нижче й постав наголоси. У кожному слові з двох і більше складів наголос є завжди.',
+  sentences: 'Склади з підказок речення на лініях нижче: зміни форму слів, додай артиклі й прийменники. Пиши номер перед кожним реченням.',
+  message: 'Напиши повідомлення на лініях нижче. Виконай усі пункти завдання.',
+  minitext: 'Напиши короткий текст на лініях нижче.',
+  letter: 'Напиши лист на лініях нижче. Виконай усі пункти завдання.',
 };
 
 export function BlankSheet({ code }) {
@@ -22,7 +26,7 @@ export function BlankSheet({ code }) {
   const diag = task?.kind === 'diagnostic';
   // Текст друкується на бланку для діагностики й завдань кроку 1: переписувати з аркуша зручніше, ніж з екрана.
   // У «Постав наголоси» друкуємо текст без наголосів, як на екрані.
-  const sample = task && SAMPLE_KINDS.includes(task.kind) && task.source_text ? (task.kind === 'accents' ? stripAccents(task.source_text) : task.source_text) : null;
+  const sample = task && SAMPLE_KINDS.includes(task.kind) ? shown(task) || null : null;
   const lines = sample ? 12 : 17;
   return (
     <div class="blank-page">
@@ -32,7 +36,7 @@ export function BlankSheet({ code }) {
         <span>{code || ''}</span>
       </div>
       {sample && <div class="binstr">{INSTR[task.kind]}</div>}
-      {sample && <div class="sample" lang="el">{sample}</div>}
+      {sample && <div class="sample" lang="el" style={{ whiteSpace: "pre-line" }}>{sample}</div>}
       <div class="lines">{Array.from({ length: lines }, () => <div />)}</div>
     </div>
   );

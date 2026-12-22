@@ -53,4 +53,4 @@ export function homeCard(ctx, now = new Date()) {
 }
 
 // Посилання на бланк завдання (з текстом для кроку 1 і діагностики).
-export const blankHref = (t) => (t?.source_text ? `#/blank?code=${encodeURIComponent(t.code || t.id)}` : '#/blank');
+export const blankHref = (t) => (t?.source_text || t?.items || t?.prompt_el ? `#/blank?code=${encodeURIComponent(t.code || t.id)}` : '#/blank');

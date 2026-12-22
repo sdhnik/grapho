@@ -86,12 +86,42 @@ function ScoreCard({ fb, prev }) {
         <div class="cap">{pct ? 'слів правильно' : 'бал'}</div>
       </div>
       <div class="rows">
-        {s.total_words !== undefined && <div><span>Слів без помилок</span><span>{s.correct_words} з {s.total_words}</span></div>}
-        {pct && c.accent && <div><span>Наголоси</span><span>{c.accent.ok} з {c.accent.of}</span></div>}
-        {pct && c.spelling && <div><span>Правопис</span><span>{c.spelling.ok} з {c.spelling.of}</span></div>}
+        {s.sentences_total !== undefined && <div><span>Речень без помилок</span><span>{s.sentences_ok} з {s.sentences_total}</span></div>}
+        {s.total_words !== undefined && <div><span>{s.sentences_total !== undefined ? 'Слів правильно' : 'Слів без помилок'}</span><span>{s.correct_words} з {s.total_words}</span></div>}
+        {pct && c.accent && s.sentences_total === undefined && <div><span>Наголоси</span><span>{c.accent.ok} з {c.accent.of}</span></div>}
+        {pct && c.spelling && s.sentences_total === undefined && <div><span>Правопис</span><span>{c.spelling.ok} з {c.spelling.of}</span></div>}
         {prev !== null && <div class="prev-line">Минулого разу {prev}%</div>}
       </div>
     </div>
+  );
+}
+
+// Крок 2: речення списком із галочками (макет Step2Feedback). Правки прив'язані до речення полем n.
+function SentenceList({ fb, items, sel, onPick }) {
+  const list = (fb.sentences || []).map((x) => (typeof x === 'string' ? { text: x } : x));
+  return (
+    <ol class="fb-sents" lang="el">
+      {list.map((x, i) => {
+        const corr = (fb.corrections || []).filter((c) => c.n === i + 1);
+        const parts = marks(x.text || '', corr, []);
+        const ok = x.ok ?? corr.length === 0;
+        return (
+          <li>
+            <span class="n">{i + 1}</span>
+            <span class="t">
+              {x.text ? parts.map((p) => {
+                if (p.kind && p.kind !== 'unsure') {
+                  const j = items.findIndex((it) => (it.n ?? i + 1) === i + 1 && bare(it.wrote || '') === bare(p.text));
+                  return <mark class={`${CLS[p.kind]}${j >= 0 && j === sel ? ' sel' : ''}`} title={p.title} onClick={() => j >= 0 && onPick(j)}>{p.text}</mark>;
+                }
+                return p.text;
+              }) : <span class="empty">без відповіді</span>}
+            </span>
+            {ok && x.text && <Icon name="check" size={18} />}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -384,7 +414,7 @@ export function Feedback({ id }) {
                   {Object.entries(counts).map(([k, c]) => <span class={`gchip k-${k}`}><i />{NAMES[k]} {c}</span>)}
                 </div>
               )}
-              <Transcript fb={fb} items={items} sel={n ? sel : -1} onPick={setSel} onWord={setWord} />
+              {fb.sentences?.length ? <SentenceList fb={fb} items={items} sel={n ? sel : -1} onPick={setSel} /> : <Transcript fb={fb} items={items} sel={n ? sel : -1} onPick={setSel} onWord={pages.length ? setWord : () => {}} />}
               {n > 0 ? (
                 <ItemCard it={items[sel]} i={sel} n={n} st={st} save={save} setSel={setSel} id={id} />
               ) : (

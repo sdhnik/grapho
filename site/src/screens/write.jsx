@@ -9,19 +9,30 @@ import { DEVICE, BUILD, isPhone } from '../gh.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref as blankLink, isLocked, opensText, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
+import { TypeSentences, TypeText, isTyped } from './type.jsx';
 
 // Текст, який учень бачить: для «постав наголоси» без наголосів
-const shown = (t) => (t.kind === 'letter' ? t.prompt_el : t.kind === 'accents' ? stripAccents(t.source_text) : t.source_text);
+export const shown = (t) =>
+  t.kind === 'sentences'
+    ? (t.items || []).map((it, i) => `${i + 1}. ${(it.prompts || []).join(' · ')}`).join('\n')
+    : ['letter', 'message', 'minitext'].includes(t.kind)
+      ? [t.prompt_el, ...(t.points_el || []).map((p) => `– ${p}`)].filter(Boolean).join('\n')
+      : t.kind === 'accents'
+        ? stripAccents(t.source_text)
+        : t.source_text;
 
-const LABEL = { copy: 'Текст для переписування', accents: 'Текст без наголосів', diagnostic: 'Текст-зразок', letter: 'Завдання' };
+const LABEL = { copy: 'Текст для переписування', accents: 'Текст без наголосів', diagnostic: 'Текст-зразок', letter: 'Завдання', sentences: 'Підказки', message: 'Завдання', minitext: 'Завдання' };
 const HINT = {
   copy: 'Перепиши текст від руки, літера в літеру, з усіма наголосами.',
   accents: 'Перепиши текст на бланку від руки й постав наголоси. У кожному слові з двох і більше складів наголос є завжди.',
   diagnostic: 'Роздрукуй бланк D-01 (текст уже на ньому), перепиши текст від руки під ним і сфотографуй увесь аркуш.',
   letter: 'Напиши лист від руки на бланку й сфотографуй його.',
+  sentences: 'Склади з підказок речення від руки на бланку: зміни форму слів, додай артиклі й прийменники. Потім сфотографуй.',
+  message: 'Напиши повідомлення від руки на бланку й сфотографуй його.',
+  minitext: 'Напиши короткий текст від руки на бланку й сфотографуй його.',
 };
 
-export function Write({ id }) {
+export function Write({ id, q }) {
   useStore();
   const task = taskById(id);
   const [pages, setPages] = useState([]); // [{ blob, url }]
@@ -68,8 +79,9 @@ export function Write({ id }) {
       </>
     );
 
+  if (isTyped(task, q)) return task.kind === 'sentences' ? <TypeSentences task={task} /> : <TypeText task={task} />;
   const diag = task.kind === 'diagnostic';
-  const blankHref = task.source_text ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank';
+  const blankHref = blankLink(task);
 
   async function addFiles(e) {
     const files = [...(e.target.files || [])];
@@ -141,7 +153,7 @@ export function Write({ id }) {
   const acc = accentStats(task.source_text || '');
   return (
     <>
-      <Header title={taskTitle(task)} meta={taskMeta(task)} back="#/" />
+      <Header title={taskTitle(task)} meta={taskMeta(task).replace('клавіатура', 'від руки')} back="#/" />
       <main class="main">
         <SyncNote />
         <div class="write-grid">
@@ -161,6 +173,12 @@ export function Write({ id }) {
             </div>
             {showTr && <p class="sub" style={{ marginTop: 0 }}>{task.translation_uk}</p>}
             </div>
+            {['message', 'minitext', 'sentences'].includes(task.kind) && (
+              <div class="ty-mode ty-mode-hand" role="tablist">
+                <span role="tab" aria-selected="true" class="on"><Icon name="pen" size={16} />Від руки</span>
+                <a role="tab" href={`#/write/${encodeURIComponent(id)}`} onClick={(e) => { e.preventDefault(); navReplace(`#/write/${encodeURIComponent(id)}`); }}><Icon name="cards" size={16} />Клавіатура</a>
+              </div>
+            )}
             {task.tips_uk?.length > 0 && (
               <ol class="tips">{task.tips_uk.map((x) => <li>{x}</li>)}</ol>
             )}
@@ -169,7 +187,7 @@ export function Write({ id }) {
             <p class="panel-intro">{task.instructions_uk || HINT[task.kind] || ''}</p>
             <div class="steps">
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>
-              <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span>{task.kind === 'letter' ? (<div><b>Напиши лист від руки</b><div class="d">{task.words_range ? `${task.words_range[0]}–${task.words_range[1]} слів. ` : ''}Спершу розкажи вголос і накидай слова, потім пиши олівцем до кінця.</div></div>) : (<div><b>{task.kind === 'accents' ? 'Перепиши з наголосами' : 'Перепиши від руки'}</b><div class="d">Без поспіху й без таймера. Пиши кожне слово повністю{task.kind === 'accents' ? ' й одразу став наголос' : ', літера в літеру'}.</div></div>)}</div>
+              <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span>{task.kind === 'sentences' ? (<div><b>Склади речення від руки</b><div class="d">Пиши номер перед кожним реченням. Зміни форму слів, додай артиклі й прийменники.</div></div>) : ['message', 'minitext'].includes(task.kind) ? (<div><b>Напиши від руки</b><div class="d">{task.words_range ? `${task.words_range[0]}–${task.words_range[1]} слів. ` : ''}Відповідай на всі пункти завдання.</div></div>) : task.kind === 'letter' ? (<div><b>Напиши лист від руки</b><div class="d">{task.words_range ? `${task.words_range[0]}–${task.words_range[1]} слів. ` : ''}Спершу розкажи вголос і накидай слова, потім пиши олівцем до кінця.</div></div>) : (<div><b>{task.kind === 'accents' ? 'Перепиши з наголосами' : 'Перепиши від руки'}</b><div class="d">Без поспіху й без таймера. Пиши кожне слово повністю{task.kind === 'accents' ? ' й одразу став наголос' : ', літера в літеру'}.</div></div>)}</div>
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '3'}</span><div><b>Сфотографуй</b><div class="d">Увесь аркуш рівно, при денному світлі. Можна кілька сторінок.</div></div></div>
             </div>
             {pages.length > 0 && (

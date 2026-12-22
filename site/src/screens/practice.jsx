@@ -11,7 +11,7 @@ import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
 // Практика за макетами Practice / PracticeDesktop.
-const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист' };
+const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст' };
 const ST = { queued: 'чекає інтернету', sent: 'на перевірці', feedback: 'перевірено' };
 const DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 

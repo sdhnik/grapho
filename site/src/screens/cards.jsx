@@ -168,19 +168,7 @@ export function Cards() {
   );
 }
 
-// ---- рядок наголосів на телефоні ----
 const ACC_ROW = ['ά', 'έ', 'ή', 'ί', 'ό', 'ύ', 'ώ', 'ϊ'];
-function AccentRow({ onKey }) {
-  const [caps, setCaps] = useState(false);
-  return (
-    <div class="ck-accents" role="toolbar" aria-label="Наголоси">
-      <button class={caps ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setCaps(!caps)} aria-label="Велика літера"><Icon name="shift" size={18} /></button>
-      {ACC_ROW.map((k) => (
-        <button lang="el" onMouseDown={(e) => e.preventDefault()} onClick={() => { onKey(caps ? k.toUpperCase() : k); setCaps(false); }}>{caps ? k.toUpperCase() : k}</button>
-      ))}
-    </div>
-  );
-}
 
 function nextText(card, st, ok, hint) {
   if (!ok || hint) return 'Повторимо завтра.';
@@ -234,15 +222,6 @@ export function CardRun({ deck }) {
     setVal('');
     setRes(null);
     setHint(false);
-  };
-  const insert = (k) => {
-    const el = input.current;
-    if (!el) return setVal(val + k);
-    const a = el.selectionStart ?? val.length;
-    const b = el.selectionEnd ?? val.length;
-    const v = val.slice(0, a) + k + val.slice(b);
-    setVal(v);
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + k.length, a + k.length); });
   };
   const onEnter = (e) => {
     if (e.key !== 'Enter') return;
@@ -339,7 +318,6 @@ export function CardRun({ deck }) {
           )}
         </div>
       </main>
-      {typed && !res && <AccentRow onKey={insert} />}
     </div>
   );
 }
