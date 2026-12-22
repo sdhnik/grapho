@@ -164,3 +164,23 @@ describe('program.json, редакція 2', () => {
     expect(setScore(all, ['1']).score).toBe(25);
   });
 });
+
+import { accentVariants, fixItems, stepCounts } from '../src/fixcheck.js';
+describe('повний відгук', () => {
+  it('варіанти наголосу з трьох останніх складів, дифтонг — друга літера', () => {
+    expect(accentVariants('απόγευμα')).toEqual(['απόγευμα', 'απογεύμα', 'απογευμά']);
+    expect(accentVariants('γονείς')).toEqual(['γόνεις', 'γονείς']);
+    expect(accentVariants('οικογένειά')).toBe(null);
+    expect(accentVariants('και')).toBe(null);
+  });
+  it('лічильники наголосів і правопису', () => {
+    const c = stepCounts({ model_text: 'Το απόγευμα πίνω καφέ.', corrections: [{ wrote: 'απογευμα', correct: 'απόγευμα', group: 'наголос' }] });
+    expect(c.accent).toEqual({ ok: 2, of: 3 });
+    expect(c.spelling).toEqual({ ok: 4, of: 4 });
+  });
+  it('пункти: спершу картки, для наголосу є варіанти', () => {
+    const it = fixItems({ cards: [{ wrote: 'απογευμα', correct: 'απόγευμα', group: 'наголос' }], corrections: [{}, {}] });
+    expect(it).toHaveLength(1);
+    expect(it[0].variants).toHaveLength(3);
+  });
+});

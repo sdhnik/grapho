@@ -22,6 +22,7 @@ const P = {
   sync: ['M20 11a8 8 0 0 0-14.5-4.5L4 8', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.5 4.5L20 16', 'M20 20v-4h-4'],
   warn: ['M12 4l9 16H3z', 'M12 10v4M12 17v.5'],
   free: ['M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0'],
+  expand: ['M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'],
 };
 
 export function Icon({ name, size = 20, label, width = 2 }) {
