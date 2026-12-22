@@ -25,7 +25,7 @@ export function dueNotices({ paths, tasks, profile, program, seenFeedback, now, 
     const seen = new Set(seenFeedback);
     for (const p of paths) {
       const m = p.match(/^feedback\/([^/]+)\.json$/);
-      if (!m || seen.has(m[1]) || /pilot/.test(m[1])) continue;
+      if (!m || seen.has(m[1]) || /pilot|^S-/.test(m[1])) continue;
       out.push({ kind: 'feedback', once: `fb:${m[1]}`, data: { title: 'Відгук готовий', body: title(m[1]), url: `#/feedback/${encodeURIComponent(m[1])}` } });
     }
   }

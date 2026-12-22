@@ -17,17 +17,19 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 // Стан проходження зберігається на пристрої й дублюється в журнал fixes-log/ (перевірку не запускає).
 function useFixState(id) {
   const key = `fix.${id}`;
+  const sample = !!taskById(id)?.sample;
   const [st, setSt] = useState(() => local(key, { done: {}, tries: {}, disputes: {} }));
   const save = (next) => {
     setSt(next);
     setLocal(key, next);
-    putOut(`fixes-log/${id}-${DEVICE}.json`, { id, device: DEVICE, updated_at: new Date().toISOString(), ...next }, `Відгук ${id}: спроби`);
+    if (!sample) putOut(`fixes-log/${id}-${DEVICE}.json`, { id, device: DEVICE, updated_at: new Date().toISOString(), ...next }, `Відгук ${id}: спроби`);
   };
   return [st, save];
 }
 
 // Подія, яку Claude має переглянути на наступній перевірці (файл у fixes/ запускає перевірку).
 function report(id, kind, data) {
+  if (taskById(id)?.sample) return; // пробний текст: правки не йдуть на перевірку
   const at = new Date().toISOString();
   const name = `fixes/${id}-${kind}-${at.replace(/[:.]/g, '-')}.json`;
   putOut(name, { id, kind, at, device: DEVICE, ...data }, `Відгук ${id}: ${kind === 'dispute' ? 'не погоджуюсь' : 'прочитано не так'}`);
@@ -337,6 +339,12 @@ export function Feedback({ id }) {
       <main class="main fb-main">
         <div class="fb-grid">
           <div class="fb-left">
+            {task?.sample && (
+              <div class="fb-sample">
+                <div><b>Пробний текст.</b> Тут можна спробувати відгук і сторінку викладача: прогрес, бал кроку й картки не змінюються.</div>
+                <button class="btn outline sm" onClick={() => { save({ done: {}, tries: {}, disputes: {} }); setSel(0); }}>Почати знову</button>
+              </div>
+            )}
             <ScoreCard fb={fb} prev={prevPercent(task)} />
             {pages.length > 0 && !diag && <TeacherCard id={id} onShare={() => setShare(true)} />}
             {fb.summary_uk && (

@@ -3,9 +3,9 @@ import { fmtDay, fmtTime } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
-import { data, profile, refresh } from '../data.js';
+import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
-import { schedule, setSchedule } from '../schedule.js';
+import { isoDate, schedule, setSchedule } from '../schedule.js';
 import { pushReady, syncPush, testPush } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
@@ -166,8 +166,15 @@ function Reminders() {
     setMsg('Надсилаю…');
     try {
       await syncPush();
-      const r = await testPush();
-      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано. Сповіщення має з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
+      // ті самі тексти, що приходитимуть: найближче завдання й відгук на пробний текст
+      const now = isoDate(new Date());
+      const next = tasks().find((t) => !t.optional && t.date && t.date >= now && !textFor(t.id)) || tasks().find((t) => !t.optional);
+      const sample = tasks().find((t) => t.sample);
+      const r = await testPush([
+        { title: 'Час писати', body: next ? `${next.title_uk || 'Завдання на сьогодні'}${next.minutes ? ` · ${next.minutes} хв` : ''}` : 'Завдання на сьогодні', url: next ? `#/write/${next.id}` : '#/' },
+        { title: 'Відгук готовий', body: sample?.title_uk || 'твій текст', url: sample ? `#/feedback/${sample.id}` : '#/practice' },
+      ]);
+      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано два пробні: «Час писати» і «Відгук готовий». Мають з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
     } catch (e) {
       setMsg(e.message);
     }
