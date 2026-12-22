@@ -173,8 +173,9 @@ function Reminders() {
       const r = await testPush([
         { title: 'Час писати', body: next ? `${next.title_uk || 'Завдання на сьогодні'}${next.minutes ? ` · ${next.minutes} хв` : ''}` : 'Завдання на сьогодні', url: next ? `#/write/${next.id}` : '#/' },
         { title: 'Відгук готовий', body: sample?.title_uk || 'твій текст', url: sample ? `#/feedback/${sample.id}` : '#/practice' },
+        { title: 'Оцінка викладача', body: `8 / 10 · ${sample?.title_uk || 'твій текст'}`, url: sample ? `#/feedback/${sample.id}` : '#/practice' },
       ]);
-      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано два пробні: «Час писати» і «Відгук готовий». Мають з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
+      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано три пробні: «Час писати», «Відгук готовий» і «Оцінка викладача». Мають з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
     } catch (e) {
       setMsg(e.message);
     }
@@ -199,7 +200,7 @@ function Reminders() {
       )}
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
-      <Toggle title="Відгук готовий" sub="одразу після перевірки" on={r.feedback} onChange={(v) => set('feedback', v)} />
+      <Toggle title="Відгук готовий" sub="після перевірки й коли викладач поставить оцінку" on={r.feedback} onChange={(v) => set('feedback', v)} />
       {msg && !(phone && perm === 'granted' && pushReady()) && <p class="ofoot">{msg}</p>}
       <p class="ofoot">{pushReady() ? 'Картки нагадуватимуть, коли зʼявиться колода карток.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>

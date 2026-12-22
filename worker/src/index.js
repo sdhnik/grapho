@@ -102,8 +102,15 @@ async function teacher(req, env, url) {
     if (!(score >= 0 && score <= sc.max)) return Response.json({ error: 'score' }, { status: 400 });
     const wrong = Array.isArray(b.wrong) ? b.wrong.filter((x) => Number.isInteger(x)).slice(0, 50) : [];
     const at = new Date().toISOString();
-    await putJson(env, `teacher/${id}.json`, { id, score, max: sc.max, comment: String(b.comment || '').slice(0, 2000), wrong_corrections: wrong, saved_at: at }, `Оцінка викладача: ${id}`);
+    const prev = await tryRead(env, `teacher/${id}.json`);
+    const comment = String(b.comment || '').slice(0, 2000);
+    await putJson(env, `teacher/${id}.json`, { id, score, max: sc.max, comment, wrong_corrections: wrong, saved_at: at }, `Оцінка викладача: ${id}`);
     if (wrong.length) await putJson(env, `fixes/${id}-teacher-${at.replace(/[:.]/g, '-')}.json`, { id, kind: 'teacher_wrong', at, wrong_corrections: wrong }, `Викладач: хибні правки в ${id}`);
+    // Сповіщення учню: викладач поставив або змінив оцінку (той самий перемикач, що й «Відгук готовий»).
+    if (!prev || prev.score !== score || (prev.comment || '') !== comment) {
+      const title = task?.title_uk || 'твій текст';
+      await broadcast(env, 'feedback', { title: 'Оцінка викладача', body: `${score} / ${sc.max} · ${title}`, url: `#/feedback/${encodeURIComponent(id)}`, tag: `teacher-${id}` }).catch(() => 0);
+    }
     return Response.json({ ok: true });
   }
   const tree = await gh(env, '/git/trees/main?recursive=1');
@@ -162,10 +169,10 @@ export default {
       const s = await env.KV.get(`sub:${b.device}`, 'json');
       if (!s) return json(req, { error: 'no-sub' }, 404);
       // Пробні сповіщення з тими самими заголовками, що й справжні («Час писати», «Відгук готовий»).
-      const ALLOWED = ['Час писати', 'Відгук готовий'];
+      const ALLOWED = ['Час писати', 'Відгук готовий', 'Оцінка викладача'];
       const list = (Array.isArray(b.samples) ? b.samples : [])
         .filter((x) => x && ALLOWED.includes(x.title))
-        .slice(0, 2)
+        .slice(0, 3)
         .map((x) => ({ title: x.title, body: String(x.body || '').slice(0, 120), url: /^#\/[\w/.%-]*$/.test(x.url || '') ? x.url : '#/' }));
       if (!list.length) list.push({ title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' });
       const keys = await vapidKeys(env.KV);
