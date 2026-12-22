@@ -1,4 +1,4 @@
-import { Header, SyncNote, fmtTime, taskTitle } from './ui.jsx';
+import { Header, SyncNote, fmtTime, nWords, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { taskById } from '../data.js';
@@ -22,7 +22,7 @@ export function Sent({ id }) {
         <div class="sent-ok">
           <span class="tick"><Icon name={st === 'queued' ? 'clock' : 'check'} size={34} width={2.6} /></span>
           <h2>{st === 'queued' ? 'Збережено' : 'Надіслано'}</h2>
-          <div class="muted">{taskTitle(task)}{task?.words ? ` · ${task.words} слів` : ''}{at ? ` · ${fmtTime(at)}` : ''}</div>
+          <div class="muted">{taskTitle(task)}{task?.words ? ` · ${nWords(task.words)}` : ''}{at ? ` · ${fmtTime(at)}` : ''}</div>
         </div>
         <div class="notice">
           <Icon name="clock" />

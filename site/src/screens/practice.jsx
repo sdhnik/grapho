@@ -1,7 +1,7 @@
 import { RTYPES } from '../reading.js';
 import { readResult } from './read.jsx';
 import { isPhone } from '../gh.js';
-import { SyncNote, fmtDay, fmtLong, taskTitle } from './ui.jsx';
+import { SyncNote, fmtDay, fmtLong, nWords, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
@@ -35,7 +35,7 @@ function TaskCard({ t, main }) {
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>
       </div>
       <h3>{taskTitle(t)}</h3>
-      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${t.words} слів` : ''}</div>
+      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}</div>
       {isLocked(t) ? (
         <>
           <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>

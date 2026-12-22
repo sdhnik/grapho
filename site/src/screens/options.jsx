@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { fmtDay, fmtTime } from './ui.jsx';
+import { fmtDay, fmtTime, nDays } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
@@ -224,7 +224,7 @@ function About() {
       <Row title="Граматичний рід" sub="для закінчень у листах" value={g ? 'налаштовано' : 'не вибрано'} open={open} onClick={() => setOpen(!open)}>
         <Gender compact onPick={() => setTimeout(() => setOpen(false), 300)} />
       </Row>
-      <Row title="Дата іспиту" sub={`${daysTo(exam)} днів`} value={longDate(exam)} />
+      <Row title="Дата іспиту" sub={nDays(daysTo(exam))} value={longDate(exam)} />
       <div class="orow last">
         <div class="orow-text">
           <div class="orow-title">Картки на день</div>
