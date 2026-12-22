@@ -1,10 +1,12 @@
+import { RTYPES } from '../reading.js';
+import { readResult } from './read.jsx';
 import { isPhone } from '../gh.js';
 import { SyncNote, fmtDay, fmtLong, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref, isLocked, sentAt, taskState } from '../status.js';
-import { feedbackFor, program } from '../data.js';
+import { feedbackFor, program, readingTasks } from '../data.js';
 import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
@@ -85,7 +87,7 @@ export function Practice() {
               <div class="ptask"><h3>Нових завдань немає</h3><div class="ptask-sub">Наступні зʼявляться після перевірки.</div></div>
             )}
             <div class="sec-row"><span class="sec-label">Читання</span></div>
-            <div class="soon">Вправи з читання в форматі іспиту зʼявляться в одному з наступних оновлень.</div>
+            <ReadTiles />
             <div class="sec-row"><span class="sec-label">Симуляція</span></div>
             <div class="sim-row">
               <Icon name="clock" size={22} />
@@ -122,5 +124,33 @@ export function Practice() {
         </div>
       </main>
     </>
+  );
+}
+
+// Читання: чотири типи завдань іспиту. Плитка веде на відкрите завдання цього типу або на останній результат.
+function ReadTiles() {
+  const all = readingTasks();
+  return (
+    <div class="rtiles">
+      {Object.entries(RTYPES).map(([type, m]) => {
+        const list = all.filter((t) => t.rtype === type);
+        const done = list.filter((t) => readResult(t.id));
+        const last = done[done.length - 1];
+        const res = last && readResult(last.id);
+        const open = list.find((t) => !isLocked(t) && !readResult(t.id));
+        const soon = !open && list.find((t) => isLocked(t) && !readResult(t.id));
+        const href = open ? `#/read/${open.id}` : last ? `#/readres/${last.id}` : null;
+        const sub = open ? 'нове завдання · ~' + open.minutes + ' хв' : soon ? when(soon) : null;
+        const body = (
+          <>
+            <div class="rt-k">Завдання {m.n}</div>
+            <div class="rt-t">{m.uk[0].toUpperCase() + m.uk.slice(1)}</div>
+            <div class="rt-s">минулого разу: {res ? `${res.correct}/${res.total}` : '—'}</div>
+            {sub && <div class={`rt-s${open ? ' new' : ''}`}>{sub}</div>}
+          </>
+        );
+        return href ? <a class={`rtile${open ? ' open' : ''}`} href={href}>{body}</a> : <div class="rtile">{body}</div>;
+      })}
+    </div>
   );
 }

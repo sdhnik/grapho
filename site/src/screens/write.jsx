@@ -92,6 +92,18 @@ export function Write({ id }) {
     }
   }
 
+  // «Повернути»: ще 90° за годинниковою стрілкою від уже збереженого фото
+  async function rotate(i) {
+    setBusy(true);
+    try {
+      const blob = await compress(pages[i].blob, { extra: 90, auto: false });
+      URL.revokeObjectURL(pages[i].url);
+      setPages((p) => p.map((x, j) => (j === i ? { blob, url: URL.createObjectURL(blob) } : x)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function remove(i) {
     URL.revokeObjectURL(pages[i].url);
     setPages((p) => p.filter((_, j) => j !== i));
@@ -166,6 +178,7 @@ export function Write({ id }) {
                   <div class="thumb">
                     <img src={p.url} alt={`Сторінка ${i + 1}`} />
                     <span class="n">{i + 1}</span>
+                    <button class="rot" onClick={() => rotate(i)} disabled={busy} aria-label={`Повернути сторінку ${i + 1}`}><Icon name="sync" size={18} /></button>
                     <button onClick={() => remove(i)} aria-label={`Прибрати сторінку ${i + 1}`}><Icon name="trash" size={18} /></button>
                   </div>
                 ))}

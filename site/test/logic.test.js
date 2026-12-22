@@ -202,3 +202,27 @@ describe('сервер: сповіщення', () => {
     expect(dueNotices({ paths: [...paths, 'texts/2026-12-24-2/text.json'], tasks, seenFeedback: null, now: new Date('2026-12-24T09:05:00Z') })).toEqual([]);
   });
 });
+
+import { scoreReading, tokenize, usedAnswers, wordKey } from '../src/reading.js';
+describe('читання', () => {
+  const task = { items: [{ example: true, a: 'Σ' }, { a: 'Σ' }, { a: 'Λ' }, { a: 'Λ' }] };
+  it('бал: правильні, помилки й «не встиг» окремо, приклад не рахується', () => {
+    const r = scoreReading(task, { 0: 'Σ', 1: 'Σ' });
+    expect([r.total, r.correct, r.wrong, r.missed]).toEqual([3, 1, 1, 1]);
+  });
+  it('ключ словника без наголосів, регістру й ς', () => {
+    expect(wordKey('Πρωτοχρονιάς!')).toBe('πρωτοχρονιασ');
+    expect(wordKey('Ιανουαρίου')).toBe(wordKey('ιανουαριου'));
+  });
+  it('вираз знаходиться в тексті без урахування наголосів', () => {
+    const toks = tokenize('Καλή χρονιά! Τα λέμε.', [{ el: 'καλη χρονια', uk: 'щасливого Нового року' }]);
+    expect(toks.filter((t) => t.phrase).map((t) => t.w)).toEqual(['Καλή', 'χρονιά']);
+  });
+  it('пропуски {{n}} у тексті', () => {
+    expect(tokenize('μένω {{1}} εδώ').filter((t) => t.gap !== undefined)).toEqual([{ gap: 1 }]);
+  });
+  it('використані закінчення: приклад і інші пункти', () => {
+    const t = { items: [{ example: true, a: 'Α' }, { a: 'Β' }, { a: 'Γ' }] };
+    expect([...usedAnswers(t, { 0: 'Δ', 1: 'Ε' }, 1)].sort()).toEqual(['Α', 'Δ']);
+  });
+});
