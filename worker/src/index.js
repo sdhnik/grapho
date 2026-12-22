@@ -2,6 +2,7 @@
 // Дані читає з приватного grapho-data токеном GRAPHO_DATA_TOKEN (секрет воркера).
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
+import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
 
 const REPO = 'sdhnik/grapho-data';
 const ORIGINS = ['https://sdhnik.github.io', 'http://localhost:4173', 'http://localhost:5173'];
@@ -62,6 +63,55 @@ async function broadcast(env, kind, data) {
   return sent;
 }
 
+// Запис JSON у grapho-data (створює або оновлює файл).
+async function putJson(env, path, data, message) {
+  let sha;
+  try {
+    sha = (await gh(env, `/contents/${path}`)).sha;
+  } catch {}
+  const bytes = new TextEncoder().encode(JSON.stringify(data, null, 1) + '\n');
+  const content = btoa(String.fromCharCode(...bytes));
+  const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${env.GRAPHO_DATA_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'grapho-worker', 'content-type': 'application/json' },
+    body: JSON.stringify({ message, content, sha }),
+  });
+  if (!r.ok) throw new Error(`GitHub PUT ${r.status}`);
+}
+
+const tryRead = (env, path) => readFile(env, path).catch(() => null);
+
+async function teacher(req, env, url) {
+  const [, , key, sub, n] = url.pathname.split('/');
+  const share = await getShare(env.KV, key);
+  if (!share) return gone();
+  const id = share.id;
+  if (sub === 'p') {
+    const tree = await gh(env, '/git/trees/main?recursive=1');
+    const pg = tree.tree.find((t) => t.path === `texts/${id}/page-${+n}.jpg`);
+    if (!pg) return new Response('', { status: 404 });
+    const blob = await gh(env, `/git/blobs/${pg.sha}`);
+    const bytes = Uint8Array.from(atob(blob.content.replace(/\n/g, '')), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
+  }
+  const task = await tryRead(env, `tasks/${id}.json`);
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const sc = scaleFor(task || {});
+    const score = Number(b.score);
+    if (!(score >= 0 && score <= sc.max)) return Response.json({ error: 'score' }, { status: 400 });
+    const wrong = Array.isArray(b.wrong) ? b.wrong.filter((x) => Number.isInteger(x)).slice(0, 50) : [];
+    const at = new Date().toISOString();
+    await putJson(env, `teacher/${id}.json`, { id, score, max: sc.max, comment: String(b.comment || '').slice(0, 2000), wrong_corrections: wrong, saved_at: at }, `Оцінка викладача: ${id}`);
+    if (wrong.length) await putJson(env, `fixes/${id}-teacher-${at.replace(/[:.]/g, '-')}.json`, { id, kind: 'teacher_wrong', at, wrong_corrections: wrong }, `Викладач: хибні правки в ${id}`);
+    return Response.json({ ok: true });
+  }
+  const tree = await gh(env, '/git/trees/main?recursive=1');
+  const pages = tree.tree.filter((t) => t.path.startsWith(`texts/${id}/page-`) && t.path.endsWith('.jpg')).sort((a, b) => parseInt(a.path.split('page-')[1]) - parseInt(b.path.split('page-')[1]));
+  const html = page({ key, share, task, fb: await tryRead(env, `feedback/${id}.json`), text: await tryRead(env, `texts/${id}/text.json`), pages, saved: await tryRead(env, `teacher/${id}.json`) });
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+}
+
 async function readFile(env, path) {
   const f = await gh(env, `/contents/${path}`);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), (c) => c.charCodeAt(0))));
@@ -114,6 +164,21 @@ export default {
       const st = await sendPush(s.sub, { title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' }, await vapidKeys(env.KV));
       return json(req, { status: st });
     }
+    if (url.pathname === '/share' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      const b = await req.json();
+      if (!b.id || !/^[\w.-]+$/.test(b.id)) return json(req, { error: 'bad' }, 400);
+      if (b.revoke) await env.KV.delete(`share:${b.revoke}`);
+      const s = await createShare(env.KV, b.id);
+      return json(req, { ...s, url: `${url.origin}/t/${s.key}` });
+    }
+    if (url.pathname === '/revoke' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      const b = await req.json();
+      if (b.key) await env.KV.delete(`share:${b.key}`);
+      return json(req, { ok: true });
+    }
+    if (url.pathname.startsWith('/t/')) return teacher(req, env, url).catch(() => new Response('Σφάλμα. Δοκιμάστε ξανά.', { status: 502 }));
     return new Response('Γράφω', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },
 

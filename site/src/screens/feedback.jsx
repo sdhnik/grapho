@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header, fmtDay, fmtTime, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
-import { feedbackFor, pagesOf, taskById, tasks } from '../data.js';
+import { feedbackFor, pagesOf, taskById, tasks, teacherFor } from '../data.js';
 import { DEVICE, blobImage } from '../gh.js';
 import { groupKind, marks } from '../marks.js';
 import { bare, sameAnswer } from '../greek.js';
 import { fixItems, stepCounts } from '../fixcheck.js';
 import { putOut } from '../outbox.js';
+import { WORKER, revokeShare, shareText } from '../push.js';
 
 const CLS = { accent: 'm-accent', vocab: 'm-vocab', grammar: 'm-grammar', spelling: 'm-spelling', unsure: 'm-unsure' };
 const NAMES = { accent: 'наголос', spelling: 'правопис', grammar: 'граматика', vocab: 'лексика' };
@@ -230,6 +231,62 @@ function Misread({ word, id, close }) {
   );
 }
 
+// «Показати викладачу»: посилання на сторінку з фото й текстом, викладач ставить бал.
+function ShareSheet({ id, task, close }) {
+  const saved = local('shares', {})[id];
+  const live = saved && new Date(saved.exp) > new Date() ? saved : null;
+  const [link, setLink] = useState(live);
+  const [err, setErr] = useState(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (link) return;
+    shareText(id).then((r) => { setLocal('shares', { ...local('shares', {}), [id]: r }); setLink(r); }).catch((e) => setErr(e.message));
+  }, []);
+  const exp = link ? new Date(link.exp) : null;
+  const copy = async () => { try { await navigator.clipboard.writeText(link.url); setCopied(true); } catch {} };
+  const send = async () => { try { await navigator.share({ title: 'Γράφω', text: 'Αξιολόγηση γραπτού', url: link.url }); } catch { copy(); } };
+  const revoke = async () => {
+    try { await revokeShare(link.key); } catch {}
+    const all = local('shares', {}); delete all[id]; setLocal('shares', all);
+    close();
+  };
+  return (
+    <div class="sheet-back" onClick={close}>
+      <div class="sheet" role="dialog" aria-label="Показати викладачу" onClick={(e) => e.stopPropagation()}>
+        <div class="grab" />
+        <h3>Показати викладачу</h3>
+        <p class="sub">Викладач побачить фото рукопису й розпізнаний текст «{taskTitle(task)}», поставить бал і збереже. Бал зʼявиться тут, у Відгуку.</p>
+        {err ? <p class="error">{err}</p> : (
+          <div class="share-link">
+            <code>{link ? link.url.replace(/^https:\/\/(grapho)[^/]*/, '$1…') : 'Створюю посилання…'}</code>
+            <button class="btn dark sm" onClick={copy} disabled={!link}>{copied ? 'Скопійовано' : 'Копіювати'}</button>
+          </div>
+        )}
+        <ul class="share-facts">
+          <li><Icon name="check" size={16} />Посилання відкриває лише цей текст, решта grapho-data недоступна.</li>
+          <li><Icon name="check" size={16} />Діє 14 днів{exp ? `, до ${String(exp.getDate()).padStart(2, '0')}.${String(exp.getMonth() + 1).padStart(2, '0')}` : ''}. Сторінка грецькою.</li>
+          <li><Icon name="check" size={16} />Оцінку й виправлення застосунку викладач за замовчуванням не бачить.</li>
+        </ul>
+        <div class="row">
+          <button class="btn outline" onClick={link ? revoke : close}>{link ? 'Скасувати доступ' : 'Закрити'}</button>
+          <button class="btn" onClick={send} disabled={!link}><Icon name="send" size={18} />Надіслати</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeacherCard({ id, onShare }) {
+  const t = teacherFor(id);
+  return (
+    <div class="fb-teacher">
+      <div class="h"><span>Оцінка викладача</span>{t ? <b>{t.score} / {t.max}</b> : <span class="muted">ще немає</span>}</div>
+      {t?.comment && <p lang="el">{t.comment}</p>}
+      {WORKER && <button class="btn outline sm" onClick={onShare}><Icon name="send" size={16} />{t ? 'Посилання ще раз' : 'Показати викладачу'}</button>}
+    </div>
+  );
+}
+
 // Відсоток попереднього тексту (для «Минулого разу»).
 function prevPercent(task) {
   if (!task || task.kind === 'diagnostic') return null;
@@ -251,6 +308,7 @@ export function Feedback({ id }) {
   const [st, save] = useFixState(id);
   const [sel, setSel] = useState(0);
   const [word, setWord] = useState(null);
+  const [share, setShare] = useState(false);
   useEffect(() => {
     if (fb) setLocal('seen', { ...local('seen', {}), [id]: new Date().toISOString() });
   }, [!!fb]);
@@ -274,11 +332,13 @@ export function Feedback({ id }) {
 
   return (
     <>
-      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}`} back="#/" />
+      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}`} back="#/"
+        right={WORKER && pages.length > 0 && !diag ? <button class="icon-btn fb-share" onClick={() => setShare(true)} aria-label="Показати викладачу"><Icon name="send" size={20} /></button> : null} />
       <main class="main fb-main">
         <div class="fb-grid">
           <div class="fb-left">
             <ScoreCard fb={fb} prev={prevPercent(task)} />
+            {pages.length > 0 && !diag && <TeacherCard id={id} onShare={() => setShare(true)} />}
             {fb.summary_uk && (
               <div class="fb-summary">
                 <div class="h">Головне</div>
@@ -336,6 +396,7 @@ export function Feedback({ id }) {
         </div>
       </main>
       {word && <Misread word={word} id={id} close={() => setWord(null)} />}
+      {share && <ShareSheet id={id} task={task} close={() => setShare(false)} />}
     </>
   );
 }

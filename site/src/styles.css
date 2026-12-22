@@ -625,3 +625,17 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 }
 .fb-corrected .fb-hint { order: 0; }
 .otest { align-self: flex-start; margin: 4px 0 0; }
+.fb-teacher { order: 7; border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.fb-teacher .h { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.fb-teacher .h b { font-size: 18px; color: var(--ink); letter-spacing: 0; }
+.fb-teacher .h .muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.fb-teacher p { margin: 0; }
+.fb-teacher .btn { width: 100%; }
+.header .fb-share { margin-left: auto; }
+.sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: #CBD2D3; align-self: center; margin-top: -8px; }
+.share-link { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 6px 6px 6px 14px; }
+.share-link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #3E474B; }
+.share-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; line-height: 1.4; color: #3E474B; }
+.share-facts li { display: flex; gap: 8px; }
+.share-facts svg { flex: none; color: var(--accent-ink); margin-top: 1px; }
+@media (min-width: 900px) { .fb-teacher { order: 1; } }
