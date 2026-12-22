@@ -10,6 +10,7 @@ import { Sent } from './screens/sent.jsx';
 import { Corrected, Feedback } from './screens/feedback.jsx';
 import { flushOut } from './outbox.js';
 import { syncPush } from './push.js';
+import { Read, ReadResult } from './screens/read.jsx';
 import { Practice } from './screens/practice.jsx';
 import { Options } from './screens/options.jsx';
 import { Blank } from './screens/blank.jsx';
@@ -26,7 +27,7 @@ const NAV = [
 
 function Nav({ hash }) {
   const top = '#/' + (hash.slice(2).split(/[/?]/)[0] || '');
-  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : top === h);
+  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : h === '#/practice' ? ['#/practice', '#/read', '#/readres'].includes(top) : top === h);
   return (
     <nav class="nav" aria-label="Розділи">
       <div class="brand"><Logo size={36} /> Γράφω</div>
@@ -92,13 +93,15 @@ export function App() {
     case 'feedback': screen = <Feedback id={r.arg} />; break;
     case 'corrected': screen = <Corrected id={r.arg} />; break;
     case 'practice': screen = <Practice />; break;
+    case 'read': screen = <Read id={r.arg} />; break;
+    case 'readres': screen = <ReadResult id={r.arg} />; break;
     case 'options': screen = <Options />; break;
     case 'progress': screen = <Later title="Прогрес" text="Прогноз на іспит, графік, головні помилки й медалі з'являться, коли назбирається кілька відгуків." />; break;
     case 'cards': screen = <Later title="Картки" text="Колоди «З моїх листів» і «Формули» з'являться в одному з найближчих оновлень. Картки збиратимуться з ваших відгуків уже зараз." />; break;
     default: screen = <Home />;
   }
   // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
-  const focus = ['write', 'sent', 'feedback', 'corrected'].includes(r.name);
+  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres'].includes(r.name);
   return (
     <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />
