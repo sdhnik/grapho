@@ -1,4 +1,4 @@
-import { SyncNote, fmtDay, fmtLong, fmtTime, taskTitle } from './ui.jsx';
+import { SyncNote, fmtDay, fmtLong, fmtTime, nDays, nWords, taskTitle } from './ui.jsx';
 import { Icon, Logo } from '../icons.jsx';
 import { local, useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
@@ -80,10 +80,10 @@ function Continue({ ctx }) {
   if (!withFb.length) return null;
   const { t, fb } = withFb.sort((a, b) => (a.fb.checked_at || '').localeCompare(b.fb.checked_at || '')).at(-1);
   const sc = fb.score?.percent !== undefined ? [`${fb.score.percent}`, '%'] : fb.score?.points !== undefined ? [`${fb.score.points}`, `/${fb.score.max}`] : null;
-  // За макетом Main: один рядок «бал · пройдено N з M»
+  // Бал великим праворуч (рішення користувача 22.12), у підрядку лише прогрес виправлень
   const items = fixItems(fb);
   const done = Object.values(local(`fix.${t.id}`, { done: {} }).done || {}).filter(Boolean).length;
-  const line = [sc && sc.join(''), items.length ? `пройдено ${Math.min(done, items.length)} з ${items.length}` : null].filter(Boolean).join(' · ');
+  const line = items.length ? `пройдено ${Math.min(done, items.length)} з ${items.length}` : null;
   return (
     <div class="cont-card">
       <div class="cont-k">Відгук{fb.checked_at ? ` · ${fmtDay(fb.checked_at)}` : ''}</div>
@@ -93,15 +93,16 @@ function Continue({ ctx }) {
           {line && <div class="muted">{line}</div>}
           {teacherFor(t.id) && <span class="tchip"><Icon name="check" size={14} width={2.6} />оцінено викладачем: {teacherFor(t.id).score}/{teacherFor(t.id).max}</span>}
         </div>
+        {sc && <div class="cont-score">{sc[0]}<small>{sc[1]}</small></div>}
       </div>
       <a class="btn dark" href={`#/feedback/${t.id}`}>Відкрити відгук</a>
     </div>
   );
 }
 
-const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
 
-const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? `${t.words} слів` : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
+const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
 
 function TaskHero({ task, when, primary = true, locked = false }) {
   return (
@@ -131,7 +132,7 @@ function TaskHero({ task, when, primary = true, locked = false }) {
 function MainCard({ ctx }) {
   const now = new Date();
   const c = homeCard(ctx, now);
-  const exam = `${daysToExam()} днів до іспиту`;
+  const exam = `${nDays(daysToExam())} до іспиту`;
   if (c.kind === 'feedback') {
     const fb = feedbackFor(c.task.id);
     const sc = fb?.score?.percent !== undefined ? `${fb.score.percent}%` : fb?.score?.points !== undefined ? `${fb.score.points}/${fb.score.max}` : '';

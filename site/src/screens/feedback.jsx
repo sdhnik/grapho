@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Header, fmtDay, fmtTime, taskMeta, taskTitle } from './ui.jsx';
+import { Header, fmtDay, fmtTime, plural, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { feedbackFor, pagesOf, taskById, tasks, teacherFor } from '../data.js';
@@ -301,7 +301,6 @@ function prevPercent(task) {
   return null;
 }
 
-const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
 
 export function Feedback({ id }) {
   useStore();
