@@ -1,6 +1,6 @@
 import { shown } from './write.jsx';
 import { useStore } from '../hooks.js';
-import { tasks } from '../data.js';
+import { taskById, tasks } from '../data.js';
 
 // Бланк A4 за макетом FirstRunBlankDesktop: кутові мітки-скоби, шапка з кодом, для діагностики й завдань кроку 1
 // інструкція й текст у рамці, далі лінії. Для решти завдань бланк універсальний: лише мітки й лінії.
@@ -22,7 +22,7 @@ const INSTR = {
 
 export function BlankSheet({ code }) {
   useStore();
-  const task = code ? tasks().find((t) => (t.code || t.id) === code) || (code === 'D-01' ? D01_FALLBACK : null) : null;
+  const task = code ? tasks().find((t) => (t.code || t.id) === code) || taskById(code) || (code === 'D-01' ? D01_FALLBACK : null) : null;
   const diag = task?.kind === 'diagnostic';
   // Текст друкується на бланку для діагностики й завдань кроку 1: переписувати з аркуша зручніше, ніж з екрана.
   // У «Постав наголоси» друкуємо текст без наголосів, як на екрані.
@@ -32,7 +32,7 @@ export function BlankSheet({ code }) {
     <div class="blank-page">
       <i class="mark tl" /><i class="mark tr" /><i class="mark bl" /><i class="mark br" />
       <div class="bhead">
-        <span lang="el">{diag ? 'Γράφω · Διάγνωση' : 'Γράφω'}</span>
+        <span lang="el">{diag ? 'Γράφω · Διάγνωση' : task?.kind === 'sim' ? `Γράφω · Προσομοίωση · ${task.part === 'B' ? 'Β' : 'Α'}` : 'Γράφω'}</span>
         <span>{code || ''}</span>
       </div>
       {sample && <div class="binstr">{INSTR[task.kind]}</div>}
@@ -42,14 +42,15 @@ export function BlankSheet({ code }) {
   );
 }
 
-export function Blank({ code }) {
+export function Blank({ code, codes }) {
+  const list = codes ? codes.split(',').filter(Boolean) : [code];
   return (
     <div class="blank-wrap">
       <div class="print-bar">
         <button class="btn" onClick={() => print()}>Друкувати</button>
         <a class="btn secondary" href="#/" onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>Назад</a>
       </div>
-      <BlankSheet code={code} />
+      {list.map((c) => <BlankSheet code={c} />)}
     </div>
   );
 }

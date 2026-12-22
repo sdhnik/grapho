@@ -1184,3 +1184,118 @@ button.tf-b.on:hover { background: #2C3134; }
   .chal-card .s { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
   .chal-card .s svg { color: var(--accent-deep); }
 }
+
+/* ---- Симуляція (SimHub, SimulationDesktop, SimWriteTimer, SimResume, SimTimeUp, SimRead, SimResult) ---- */
+.blank-page + .blank-page { margin-top: 10mm; }
+@media print { .blank-page + .blank-page { margin-top: 0; break-before: page; } }
+a.sim-row { text-decoration: none; }
+a.sim-row:hover { background: var(--card); }
+.sim-head .titles { flex: 1; min-width: 0; }
+.sim-head h1 { font-size: 18px; margin: 0; line-height: 1.2; }
+.sim-head .meta { font-size: 12px; font-weight: 700; color: var(--accent-ink); }
+.sim-main { display: flex; flex-direction: column; gap: 12px; }
+.sim-hub { display: flex; flex-direction: column; gap: 12px; }
+.sim-card { border: 1px solid var(--line); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.sim-card.dark { background: var(--dark); color: #fff; border-color: var(--dark); }
+.sim-card-h { display: flex; align-items: center; gap: 8px; }
+.sim-card-h h2 { flex: 1; font-size: 22px; margin: 0; }
+.chip { border-radius: 999px; padding: 6px 11px; font-size: 13px; font-weight: 800; background: var(--card); white-space: nowrap; }
+.sim-card.dark .chip { background: #2C3336; color: #fff; }
+.sim-card.dark .chip.acc { background: var(--accent); color: var(--dark); }
+.chip.w { background: #fff; }
+.chip.d { background: var(--dark); color: #fff; }
+.sim-card p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.sim-card.dark p { color: #E3E7E8; }
+.sim-card p.last { font-size: 14px; }
+.sim-btns { display: flex; gap: 10px; margin-top: 6px; }
+.sim-btns .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sim-btns .btn:first-child:not(:last-child) { flex: 0 0 auto; padding: 0 18px; }
+.btn.disabled { opacity: .45; pointer-events: none; }
+.btn.ghost-d { background: transparent; color: #fff; border: 1.5px solid #3A4245; }
+.btn.ghost-d:hover { background: #2C3336; }
+.sim-rules { background: var(--card); border-radius: 20px; padding: 14px 16px; }
+.sim-rules .k { font-size: 12px; font-weight: 800; color: var(--ink-2); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; }
+.sim-rules p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.sim-write { display: flex; flex-direction: column; gap: 12px; }
+.sim-timer { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.sim-big { font-size: 56px; font-weight: 800; letter-spacing: -.02em; line-height: 1; display: flex; align-items: baseline; gap: 10px; }
+.sim-big span { font-size: 15px; font-weight: 700; color: #C9D0D2; letter-spacing: 0; }
+.sim-timer .track { background: #3A4245; }
+.sim-timer p, .sim-resume p { margin: 0; font-size: 14px; color: #E3E7E8; line-height: 1.45; }
+.muted-d { color: #C9D0D2 !important; font-size: 14px; }
+.sim-check { list-style: none; margin: 0; padding: 14px 16px; background: #fff; color: var(--ink); border-radius: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.sim-check li { display: flex; gap: 10px; align-items: flex-start; }
+.sim-check svg { color: var(--accent-ink); flex: none; margin-top: 2px; }
+.sim-timer .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sim-tasks { display: flex; flex-direction: column; gap: 12px; }
+.sim-task { background: var(--card); border-radius: 22px; padding: 16px 18px; }
+.sim-task-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sim-task-h .k { flex: 1; font-size: 12px; font-weight: 800; color: var(--accent-ink); letter-spacing: .04em; text-transform: uppercase; }
+.sim-task h3 { margin: 0 0 4px; font-size: 18px; }
+.sim-task p { margin: 0; font-size: 16px; line-height: 1.5; }
+.sim-task p.muted { font-size: 14px; }
+.sim-note { font-size: 13px; color: var(--ink-2); margin: 0; line-height: 1.45; display: flex; gap: 6px; align-items: flex-start; }
+.sim-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+.sim-foot.col { flex-direction: column; }
+.sim-resume { display: flex; flex-direction: column; gap: 8px; padding: 20px; }
+.sim-resume > b { font-size: 18px; }
+.sim-up { display: flex; align-items: center; gap: 14px; padding: 18px; }
+.sim-up .bell { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); color: var(--dark); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.sim-up b { display: block; font-size: 22px; }
+.sim-up span { font-size: 14px; color: #C9D0D2; }
+.sim-h2 { font-size: 17px; margin: 6px 0 0; }
+.sim-photos { display: flex; flex-direction: column; gap: 10px; }
+.sim-photo { display: flex; align-items: center; gap: 14px; border: 1.5px solid var(--line); border-radius: 20px; padding: 12px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.sim-photo:hover { border-color: var(--accent); }
+.sim-photo.ok { background: var(--accent-soft); border-color: var(--accent-soft); }
+.sim-photo.ok > svg { color: var(--accent-deep); }
+.sim-photo.next { border-color: var(--accent); }
+.sim-photo img, .sim-photo .ph { width: 60px; height: 74px; border-radius: 10px; object-fit: cover; flex: none; }
+.sim-photo .ph { border: 2px dashed #9AA3A6; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); box-sizing: border-box; }
+.sim-photo .b { flex: 1; display: flex; flex-direction: column; }
+.sim-photo .b b { font-size: 16px; }
+.sim-photo .b span { font-size: 13px; color: var(--ink-2); }
+.sim-photo.ok .b span { color: var(--accent-ink); font-weight: 700; }
+.sim-info { display: flex; gap: 8px; align-items: flex-start; background: var(--card); border-radius: 16px; padding: 12px 14px; font-size: 14px; margin: 0; line-height: 1.45; }
+.sim-parts { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+.sim-parts button:not(.btn) { flex: 1; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); background: #fff; border-radius: 16px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.sim-parts button:not(.btn):hover { border-color: var(--accent); }
+.sim-parts button.on { background: var(--dark); color: #fff; border-color: var(--dark); }
+.sim-parts button.full:not(.on) { background: var(--accent-soft); border-color: var(--accent-soft); }
+.sim-parts button b { font-size: 17px; }
+.sim-parts button span { flex: 1; text-align: left; font-size: 14px; font-weight: 700; }
+.sim-parts button em { font-style: normal; font-size: 13px; font-weight: 700; opacity: .8; }
+.sim-pc { display: none; }
+.sim-ph { display: inline-flex; }
+.sim-fc-s { font-size: 13px; color: #C9D0D2; }
+.sim-letter { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.sim-letter:last-child { border-bottom: 0; }
+a.sim-letter[href]:hover b { color: var(--accent-ink); }
+.sim-letter .b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sim-letter .b span { font-size: 13px; color: var(--ink-2); }
+.sim-letter .pts { font-size: 17px; }
+.sim-pr { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sim-pr:last-child { border-bottom: 0; }
+.sim-pr span:first-child { flex: 1; }
+.sim-pr .track { flex: 0 0 80px; }
+.sim-lv { padding: 6px 0; }
+.sim-lv > div:first-child { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+.sim-lv b { color: var(--ink); }
+.sim-lv .segs { display: flex; gap: 4px; margin-top: 4px; }
+.sim-lv .segs i { flex: 1; height: 6px; border-radius: 3px; background: #DCE1E2; }
+.sim-lv .segs i.on { background: var(--accent); }
+.sim-btns.end .btn { flex: 1; }
+@media (min-width: 900px) {
+  .sim-head h1 { font-size: 28px; }
+  .sim-head .icon-btn { display: none; }
+  .sim-pc { display: inline-flex; }
+  .sim-ph { display: none; }
+  .sim-hub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .sim-write { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
+  .sim-side { order: 2; }
+  .sim-foot { position: static; justify-content: flex-end; }
+  .sim-foot .btn.block { width: auto; padding: 0 28px; }
+  .sim-photos { flex-direction: row; }
+  .sim-photos .sim-photo { flex: 1; }
+  .sim-main { max-width: 1080px; }
+}

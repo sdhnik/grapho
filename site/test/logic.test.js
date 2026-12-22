@@ -374,3 +374,22 @@ describe('challenge', () => {
     expect(r.done).toBe(2);
   });
 });
+
+import { remaining, mmss, readingTotal, writingTotal } from '../src/sim.js';
+describe('sim', () => {
+  it('відлік не зупиняється', () => {
+    const start = '2027-04-17T10:00:00Z';
+    expect(remaining(start, 2700, new Date('2027-04-17T10:12:00Z').getTime())).toBe(2700 - 720);
+    expect(remaining(start, 2700, new Date('2027-04-17T11:00:00Z').getTime())).toBe(0);
+    expect(mmss(1872)).toBe('31:12');
+  });
+  it('читання нормалізується до 25 без двозначних', () => {
+    const parts = [{ per: [{ i: 0, ok: true }, { i: 1, ok: false }, { i: 2, ok: true, excluded: true }] }, { per: [{ i: 0, ok: true }, { i: 1, missed: true }] }];
+    const r = readingTotal(parts);
+    expect(r).toMatchObject({ counted: 4, correct: 2, excluded: 1, missed: 1, score: 12.5 });
+  });
+  it('письмо А+Б, викладач головний', () => {
+    expect(writingTotal({ score: { points: 8 } }, { score: { points: 7 } }, null, { score: 9 })).toEqual({ a: 8, b: 9, total: 17 });
+    expect(writingTotal({ score: { points: 8 } }, null)).toBe(null);
+  });
+});

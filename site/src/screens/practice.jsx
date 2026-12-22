@@ -2,6 +2,7 @@ import { RTYPES } from '../reading.js';
 import { readResult } from './read.jsx';
 import { isPhone } from '../gh.js';
 import { SyncNote, fmtDay, fmtLong, nWords, taskTitle } from './ui.jsx';
+import { currentSim } from './sim.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
@@ -11,6 +12,12 @@ import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
 // Практика за макетами Practice / PracticeDesktop.
+const simLine = () => {
+  const s = currentSim();
+  if (!s) return 'у розкладі з кроку 5';
+  const [y, m, d] = s.date.split('-');
+  return s.date <= isoDate(new Date()) ? 'відкрито' : `наступна ${d}.${m}`;
+};
 const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст' };
 const ST = { queued: 'чекає інтернету', sent: 'на перевірці', feedback: 'перевірено' };
 const DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
@@ -89,13 +96,14 @@ export function Practice() {
             <div class="sec-row"><span class="sec-label">Читання</span></div>
             <ReadTiles />
             <div class="sec-row"><span class="sec-label">Симуляція</span></div>
-            <div class="sim-row">
+            <a class="sim-row" href="#/sim">
               <Icon name="clock" size={22} />
               <div style={{ flex: '1' }}>
                 <div class="t">Симуляція іспиту</div>
-                <div class="muted">повна, письмо або читання · у розкладі з кроку 5</div>
+                <div class="muted">повна, письмо або читання · {simLine()}</div>
               </div>
-            </div>
+              <Icon name="chev" size={18} />
+            </a>
           </div>
           <div class="pr-col">
             <div class="sec-row"><span class="sec-label">Мої тексти</span>{mine.length > 0 && <span class="sec-meta">усі {mine.length}</span>}</div>

@@ -3,7 +3,7 @@
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -73,7 +73,7 @@ export function tasks() {
   return Object.entries(snap.files)
     .filter(([p]) => p.startsWith('tasks/'))
     .map(([, f]) => f.data)
-    .filter((t) => t && t.id && !t.pilot)
+    .filter((t) => t && t.id && !t.pilot && t.kind !== 'sim')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 }
 export const taskById = (id) => fileData(`tasks/${id}.json`);
@@ -84,7 +84,7 @@ export const readingTasks = () =>
   Object.entries(snap.files)
     .filter(([p]) => p.startsWith('reading/tasks/'))
     .map(([, f]) => f.data)
-    .filter((t) => t && t.id)
+    .filter((t) => t && t.id && !t.sim)
     .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
 export const readingTask = (id) => fileData(`reading/tasks/${id}.json`);
 export const readingResults = (id) =>
@@ -94,6 +94,19 @@ export const readingResults = (id) =>
     .filter(Boolean);
 
 // ---- картки ----
+// Симуляції: sims/<id>.json (дата, частини), письмо — tasks/<id>-A|B.json (kind sim), читання — reading/tasks/<id>-R1..4.
+export const sims = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => /^sims\/[^/]+\.json$/.test(p))
+    .map(([, f]) => f.data)
+    .filter((x) => x && x.id)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+export const simById = (id) => fileData(`sims/${id}.json`);
+export const simResults = (id) =>
+  Object.entries(snap.files)
+    .filter(([p]) => p.startsWith(`sims/results/${id}-`))
+    .map(([, f]) => f.data)
+    .filter(Boolean);
 export const challengeFor = (week) => fileData(`challenges/${week}.json`);
 export const cardsNew = () => fileData('state/cards-new.json') || [];
 // Журнали відповідей усіх пристроїв: state/cards-log/<пристрій>/<дата>.json → { device, date, answers }

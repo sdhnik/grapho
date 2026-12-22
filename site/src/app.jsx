@@ -16,6 +16,7 @@ import { Options } from './screens/options.jsx';
 import { Blank } from './screens/blank.jsx';
 import { FirstRun, Connect } from './screens/firstrun.jsx';
 import { Progress } from './screens/progress.jsx';
+import { SimHub, SimRead, SimResult, SimWrite } from './screens/sim.jsx';
 import { CardRun, Cards, CardsDone } from './screens/cards.jsx';
 
 const NAV = [
@@ -82,7 +83,7 @@ export function App() {
   }, []);
 
   // сторінки без меню
-  if (r.name === 'blank') return <Blank code={r.q.get('code')} />;
+  if (r.name === 'blank') return <Blank code={r.q.get('code')} codes={r.q.get('codes')} />;
   if (r.name === 'connect') return <Connect q={r.q} />;
   // перший запуск, поки не пройдено; письмо й надсилання діагностики працюють і під час нього
   if (!hasToken() || r.name === 'start' || (!local('firstrun', null) && !['write', 'sent'].includes(r.name))) return <FirstRun />;
@@ -96,6 +97,10 @@ export function App() {
     case 'practice': screen = <Practice />; break;
     case 'read': screen = <Read id={r.arg} />; break;
     case 'readres': screen = <ReadResult id={r.arg} />; break;
+    case 'sim': screen = <SimHub />; break;
+    case 'simw': screen = <SimWrite id={r.arg} />; break;
+    case 'simr': screen = <SimRead id={r.arg} q={r.q} />; break;
+    case 'simres': screen = <SimResult id={r.arg} />; break;
     case 'options': screen = <Options />; break;
     case 'progress': screen = <Progress />; break;
     case 'cards': screen = <Cards />; break;
@@ -104,7 +109,7 @@ export function App() {
     default: screen = <Home />;
   }
   // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
-  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres', 'cardrun', 'cardsdone'].includes(r.name);
+  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres', 'cardrun', 'cardsdone', 'simw', 'simr'].includes(r.name);
   return (
     <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />
