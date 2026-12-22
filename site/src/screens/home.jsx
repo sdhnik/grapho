@@ -11,7 +11,7 @@ import { fixItems } from '../fixcheck.js';
 import { deckState } from './cards.jsx';
 import { nextReading } from './read.jsx';
 import { isTyped } from './type.jsx';
-import { newMedal } from './progress.jsx';
+import { newMedal, weekChallenge } from './progress.jsx';
 import { setLocal } from '../hooks.js';
 
 
@@ -235,6 +235,24 @@ function TodayPractice() {
   );
 }
 
+// Челендж тижня (макети Desktop і MainLesson).
+function Challenge() {
+  const c = weekChallenge();
+  if (!c) return null;
+  return (
+    <a class="chal-card" href="#/progress">
+      <span class="ic"><Icon name="medal" size={20} /></span>
+      <div class="b">
+        <span class="k">Челендж тижня</span>
+        <b lang="el">{c.title}</b>
+        <span class="track"><i style={{ width: `${Math.round(c.ratio * 100)}%` }} /></span>
+        <span class="s"><Icon name="medal" size={15} />{c.done} з {c.target}{c.medal ? ` · наступна медаль «${c.medal}»` : ''}</span>
+      </div>
+      <span class="n">{c.done}/{c.target}</span>
+    </a>
+  );
+}
+
 // Нова медаль (макет MainMedal): картка зверху, хрестик ховає її назавжди.
 function MedalCard() {
   const [, force] = useState(0);
@@ -275,7 +293,7 @@ export function Home() {
           <Week ctx={ctx} />
         </div>
       </div>
-      <div class="home-bottom"><Continue ctx={ctx} /><TodayPractice /></div>
+      <div class="home-bottom"><Continue ctx={ctx} /><TodayPractice /><Challenge /></div>
     </main>
   );
 }

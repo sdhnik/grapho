@@ -1,3 +1,5 @@
+import { stripAccents } from './greek.js';
+
 // Чисті розрахунки для екрана «Прогрес» (макети Progress, ProgressScrolled, ProgressDesktop, ProgressMedal).
 // texts: [{ id, at (ISO подання), kind, step, words, fb, teacher }], reading: [{ at, correct, total, rtype, looked }].
 
@@ -172,6 +174,23 @@ export function stepProgress(stepTasks, done) {
   const total = stepTasks.length;
   const n = stepTasks.filter((t) => done(t.id)).length;
   return { n, total, ratio: total ? n / total : 0 };
+}
+// Челендж тижня: файл challenges/<неділя>.json від перевірки (на основі вже запланованих завдань, без нового навантаження).
+// kind: 'texts_with' — слова у текстах цього тижня (рахує застосунок), 'cards_days' — днів з картками, інакше — done з файлу.
+export function challengeProgress(ch, { texts = [], cardDays = [], week }) {
+  if (!ch) return null;
+  const from = addDays(week, -6);
+  const inWeek = (at) => { const d = localDay(at); return d >= from && d <= week; };
+  let done = ch.done ?? 0;
+  if (ch.kind === 'texts_with' && ch.words?.length) {
+    const norm = (x) => stripAccents(x).toLowerCase();
+    const has = (body, w) => norm(body).split(/[^\p{L}]+/u).includes(norm(w));
+    done = texts.filter((t) => t.at && inWeek(t.at) && t.body && ch.words.every((w) => has(t.body, w))).length;
+  } else if (ch.kind === 'cards_days') {
+    done = new Set(cardDays.filter((d) => d >= from && d <= week)).size;
+  }
+  const target = ch.target || 1;
+  return { title: ch.title_uk, medal: ch.medal_uk || null, done: Math.min(done, target), target, ratio: Math.min(1, done / target) };
 }
 export const _addDays = addDays;
 export const DAY_MS = DAY;
