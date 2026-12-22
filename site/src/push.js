@@ -32,7 +32,7 @@ export async function syncPush() {
   return true;
 }
 
-export const testPush = () => call('/test', { device: DEVICE });
+export const testPush = (samples) => call('/test', { device: DEVICE, samples });
 
 // Посилання для викладача на один текст (14 днів). revoke — ключ попереднього, щоб його скасувати.
 export const shareText = (id, revoke) => call('/share', { id, revoke });

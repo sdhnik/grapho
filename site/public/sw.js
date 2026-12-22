@@ -73,7 +73,7 @@ self.addEventListener('push', (e) => {
       body: d.body || '',
       icon: './icons/icon-192.png',
       badge: './icons/badge-96.png',
-      tag: d.url || 'grapho',
+      tag: d.tag || d.url || 'grapho',
       data: { url: d.url || '#/' },
     })
   );

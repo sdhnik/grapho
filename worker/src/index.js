@@ -161,8 +161,20 @@ export default {
       const b = await req.json();
       const s = await env.KV.get(`sub:${b.device}`, 'json');
       if (!s) return json(req, { error: 'no-sub' }, 404);
-      const st = await sendPush(s.sub, { title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' }, await vapidKeys(env.KV));
-      return json(req, { status: st });
+      // Пробні сповіщення з тими самими заголовками, що й справжні («Час писати», «Відгук готовий»).
+      const ALLOWED = ['Час писати', 'Відгук готовий'];
+      const list = (Array.isArray(b.samples) ? b.samples : [])
+        .filter((x) => x && ALLOWED.includes(x.title))
+        .slice(0, 2)
+        .map((x) => ({ title: x.title, body: String(x.body || '').slice(0, 120), url: /^#\/[\w/.%-]*$/.test(x.url || '') ? x.url : '#/' }));
+      if (!list.length) list.push({ title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' });
+      const keys = await vapidKeys(env.KV);
+      let st = 0;
+      for (const [i, x] of list.entries()) {
+        if (i) await new Promise((r) => setTimeout(r, 1500));
+        st = await sendPush(s.sub, { ...x, tag: `test-${i}` }, keys);
+      }
+      return json(req, { status: st, sent: list.length });
     }
     if (url.pathname === '/share' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);

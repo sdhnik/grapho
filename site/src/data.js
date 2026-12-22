@@ -3,7 +3,7 @@
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -78,3 +78,17 @@ export function tasks() {
 }
 export const taskById = (id) => fileData(`tasks/${id}.json`);
 export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || null;
+
+// Читання
+export const readingTasks = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => p.startsWith('reading/tasks/'))
+    .map(([, f]) => f.data)
+    .filter((t) => t && t.id)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
+export const readingTask = (id) => fileData(`reading/tasks/${id}.json`);
+export const readingResults = (id) =>
+  Object.entries(snap.files)
+    .filter(([p]) => p.startsWith(`reading/results/${id}-`))
+    .map(([, f]) => f.data)
+    .filter(Boolean);

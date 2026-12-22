@@ -107,7 +107,7 @@ export function Practice() {
                     <a class="orow mt-row" href={href}>
                       <div class="orow-text">
                         <div class="orow-title">{taskTitle(t)}</div>
-                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
+                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.sample ? 'пробний' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
                       </div>
                       {score(fb) && <span class="mt-score">{score(fb)}</span>}
                       <span class="chev"><Icon name="chev" size={18} /></span>

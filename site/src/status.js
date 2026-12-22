@@ -37,7 +37,7 @@ export function homeCard(ctx, now = new Date()) {
   const st = (t) => taskState(t.id, ctx);
 
   // свіжий непереглянутий відгук важливіший за все
-  const fresh = tasks.find((t) => st(t) === 'feedback' && !seenFeedback[t.id]);
+  const fresh = tasks.find((t) => !t.sample && st(t) === 'feedback' && !seenFeedback[t.id]);
   if (fresh) return { kind: 'feedback', task: fresh };
 
   if (diag && st(diag) === 'open') return { kind: 'diagnostic', task: diag };

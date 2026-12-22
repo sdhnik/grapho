@@ -642,3 +642,8 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .otest-wrap { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 14px; border-bottom: 1px solid var(--line); }
 .otest-wrap .otest { width: 100%; }
 .otest-msg { margin: 0; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--accent-ink); }
+/* Пробний текст у відгуку */
+.fb-sample { display: flex; flex-direction: column; gap: 10px; background: var(--amber-soft); color: var(--amber); border-radius: 20px; padding: 12px 14px; font-size: 13px; line-height: 1.45; font-weight: 600; margin-bottom: 12px; }
+.fb-sample b { font-weight: 800; }
+.fb-sample .btn { align-self: flex-start; border-color: var(--amber); color: var(--amber); background: #fff; }
+.fb-sample .btn:hover { background: #FFF8EA; }
