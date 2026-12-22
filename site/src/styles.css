@@ -624,3 +624,4 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
   .fb-grid { grid-template-columns: 320px 1fr; }
 }
 .fb-corrected .fb-hint { order: 0; }
+.otest { align-self: flex-start; margin: 4px 0 0; }
