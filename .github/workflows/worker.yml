@@ -55,5 +55,6 @@ jobs:
           else
             echo "::warning::Немає секрету GRAPHO_DATA_TOKEN: сповіщення про відгук і сторінка викладача не працюватимуть"
           fi
-          curl -s "$URL/health" | tee health.json
-          echo "::notice title=health::$(cat health.json)"
+          sleep 5
+          H=$(curl -s "$URL/health" | tr -d '\n:' )
+          echo "::notice title=health::$H"
