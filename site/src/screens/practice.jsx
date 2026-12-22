@@ -110,8 +110,8 @@ export function Practice() {
                       <div class="orow-text">
                         <div class="orow-title">{taskTitle(t)}</div>
                         <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.sample ? 'пробний' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
+                        {teacherFor(t.id) && <div class="mt-teacher"><span class="tchip"><Icon name="check" size={14} width={2.6} />оцінено викладачем: {teacherFor(t.id).score}/{teacherFor(t.id).max}</span></div>}
                       </div>
-                      {teacherFor(t.id) && <span class="tchip" title="Оцінено викладачем"><Icon name="check" size={14} width={2.6} />викладач {teacherFor(t.id).score}/{teacherFor(t.id).max}</span>}
                       {score(fb) && <span class="mt-score">{score(fb)}</span>}
                       <span class="chev"><Icon name="chev" size={18} /></span>
                     </a>
