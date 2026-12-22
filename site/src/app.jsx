@@ -15,7 +15,7 @@ import { Practice } from './screens/practice.jsx';
 import { Options } from './screens/options.jsx';
 import { Blank } from './screens/blank.jsx';
 import { FirstRun, Connect } from './screens/firstrun.jsx';
-import { Later } from './screens/later.jsx';
+import { Progress } from './screens/progress.jsx';
 import { CardRun, Cards, CardsDone } from './screens/cards.jsx';
 
 const NAV = [
@@ -97,7 +97,7 @@ export function App() {
     case 'read': screen = <Read id={r.arg} />; break;
     case 'readres': screen = <ReadResult id={r.arg} />; break;
     case 'options': screen = <Options />; break;
-    case 'progress': screen = <Later title="Прогрес" text="Прогноз на іспит, графік, головні помилки й медалі з'являться, коли назбирається кілька відгуків." />; break;
+    case 'progress': screen = <Progress />; break;
     case 'cards': screen = <Cards />; break;
     case 'cardrun': screen = <CardRun deck={r.arg || null} />; break;
     case 'cardsdone': screen = <CardsDone />; break;

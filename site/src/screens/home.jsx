@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { SyncNote, fmtDay, fmtLong, fmtTime, nDays, nWords, taskTitle } from './ui.jsx';
 import { Icon, Logo } from '../icons.jsx';
 import { local, useStore } from '../hooks.js';
@@ -10,6 +11,8 @@ import { fixItems } from '../fixcheck.js';
 import { deckState } from './cards.jsx';
 import { nextReading } from './read.jsx';
 import { isTyped } from './type.jsx';
+import { newMedal } from './progress.jsx';
+import { setLocal } from '../hooks.js';
 
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -232,6 +235,21 @@ function TodayPractice() {
   );
 }
 
+// Нова медаль (макет MainMedal): картка зверху, хрестик ховає її назавжди.
+function MedalCard() {
+  const [, force] = useState(0);
+  const m = newMedal();
+  if (!m) return null;
+  const close = () => { setLocal('medals.seen', [...local('medals.seen', []), m.id]); force((x) => x + 1); };
+  return (
+    <a class="medal-card" href="#/progress">
+      <span class="ic"><Icon name={m.icon} size={22} /></span>
+      <div class="b"><span class="k">Нова медаль</span><b>{m.title}</b><span class="s">{m.how.split('.')[0]}</span></div>
+      <button class="x" aria-label="Сховати" onClick={(e) => { e.preventDefault(); close(); }}><Icon name="cross" size={18} /></button>
+    </a>
+  );
+}
+
 export function Home() {
   useStore();
   const ctx = statusCtx();
@@ -249,6 +267,7 @@ export function Home() {
         <span class="top-chip">{nDays(daysToExam())} до іспиту</span>
       </div>
       <SyncNote />
+      <MedalCard />
       <div class="home-grid">
         <div class="home-hero">{loading ? <div class="card muted">Завантажую завдання…</div> : <MainCard ctx={ctx} />}</div>
         <div class="week-card">
