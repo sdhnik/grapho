@@ -317,3 +317,43 @@ describe('typed', () => {
     expect(sentenceCount('Ευχαριστώ.')).toBe(1);
   });
 });
+
+import { weekEnd, weekStreak, writingForecast, readingForecast, topErrors, weeklyWriting, medals } from '../src/progress.js';
+describe('progress', () => {
+  const T = (id, at, extra = {}) => ({ id, at, kind: 'copy', step: 1, ...extra });
+  it('тиждень закінчується в неділю', () => {
+    expect(weekEnd('2026-12-22')).toBe('2026-12-27');
+    expect(weekEnd('2026-12-27')).toBe('2026-12-27');
+  });
+  it('серія тижнів не обривається поточним тижнем', () => {
+    const texts = [T('a', '2026-12-10T10:00:00'), T('b', '2026-12-17T10:00:00')];
+    expect(weekStreak(texts, '2026-12-22')).toBe(2);
+    expect(weekStreak([...texts, T('c', '2026-12-22T10:00:00')], '2026-12-22')).toBe(3);
+    expect(weekStreak([T('a', '2026-12-03T10:00:00')], '2026-12-22')).toBe(0);
+  });
+  it('прогноз письма: лише бали за пунктами, викладач важить удвічі', () => {
+    expect(writingForecast([T('a', '2026-12-20', { fb: { score: { percent: 90 } } })])).toBe(null);
+    const f = writingForecast([
+      T('a', '2027-03-05', { fb: { score: { points: 6, max: 12 } } }),
+      T('b', '2027-03-07', { fb: { score: { points: 8, max: 12 } }, teacher: { score: 9, max: 12 } }),
+    ]);
+    expect(f.n).toBe(2);
+    expect(f.lo).toBeLessThan(f.hi);
+    expect(f.mid).toBe(Math.round((12.5 + 18.75 * 2) / 3));
+  });
+  it('прогноз читання і вердикт', () => {
+    const f = readingForecast(Array.from({ length: 5 }, (_, i) => ({ at: `2027-01-0${i + 1}`, correct: 7, total: 7 })));
+    expect(f).toMatchObject({ lo: 24, hi: 25, verdict: 'above' });
+  });
+  it('найчастіші помилки й тренд', () => {
+    const fb = (n) => ({ corrections: Array.from({ length: n }, () => ({ group: 'наголос' })) });
+    const top = topErrors([T('a', '2026-12-10T10:00:00', { fb: fb(6) }), T('b', '2026-12-21T10:00:00', { fb: fb(1) })], '2026-12-22');
+    expect(top[0]).toMatchObject({ key: 'наголос', first: 6, last: 1, trend: 'better' });
+  });
+  it('тижневий графік і медалі', () => {
+    const w = weeklyWriting([T('a', '2026-12-21T10:00:00', { fb: { score: { percent: 97 } } })], '2026-12-22');
+    expect(w[w.length - 1].pct).toBe(97);
+    const m = medals({ texts: [], reading: [{ rtype: 'tf', at: '2026-12-31' }], cardAnswers: [], streak: 1, writing: null });
+    expect(m.find((x) => x.id === 'read4')).toMatchObject({ earned: null, now: '1 з 4 типів' });
+  });
+});
