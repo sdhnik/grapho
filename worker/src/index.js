@@ -214,13 +214,13 @@ export async function autoReview(env, ctx, force = false) {
   return fresh.length;
 }
 
-// Нагадування викладачці (рішення учня 23.12): у середу з 10:00, один раз, якщо завдання цього тижня ще без відповіді.
+// Нагадування викладачці (рішення учня 23.12): у середу з 9:00, один раз, якщо завдання цього тижня ще без відповіді.
 // Перше — не раніше 30.12 (23.12 завдання щойно надіслані).
 export async function remindReview(env, ctx) {
   if (!hasBot(env)) return 0;
   const { paths, read, tasks, program, now } = ctx;
   const nz = nicosia(now);
-  if (nz.dow !== 3 || nz.minutes < 10 * 60 || nz.minutes >= 22 * 60 || nz.date < '2026-12-30') return 0;
+  if (nz.dow !== 3 || nz.minutes < 9 * 60 || nz.minutes >= 22 * 60 || nz.date < '2026-12-30') return 0;
   if (await env.KV.get(`tgremind:${nz.date}`)) return 0;
   const teacher = await getTeacher(env);
   if (!teacher) return 0;
