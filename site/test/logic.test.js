@@ -463,6 +463,13 @@ describe('бот викладача', () => {
     const list = [{ id: 'a', date: '2026-12-24', kind: 'copy', source_text: 'x' }, sat, { id: 'n', date: '2026-12-31', kind: 'copy', source_text: 'x' }];
     expect(st.weekBlanks(list, new Date('2026-12-24T08:00:00')).map((t) => t.id)).toEqual(['a', 's']);
   });
+  it('нагадування викладачці перелічує лише неперевірені', async () => {
+    const { reminderMessage } = await import('../../worker/src/tg.js');
+    const m = reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'https://x/r/k');
+    expect(m).toContain('υπενθύμιση');
+    expect(m).toContain('Πέμ 31.12');
+    expect(m).toContain('https://x/r/k');
+  });
   it('тестове запрошення не змінює чат викладача', async () => {
     const { handleUpdate } = await import('../../worker/src/tg.js');
     const kv = new Map([['tginvite:TESTCODE12', 'test'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);
