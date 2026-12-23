@@ -1,0 +1,76 @@
+// Telegram-бот для викладача: запрошення одноразовим посиланням, автоматичне надсилання завдань на погодження.
+// Бот відповідає лише чату, який прийшов за запрошенням учня; усім іншим — що бот приватний.
+import { newKey } from './teacher.js';
+
+const DAY = 86400;
+export const hasBot = (env) => !!env.TELEGRAM_BOT_TOKEN;
+
+async function hex(s) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+// Секрет вебхука: похідний від токена бота, той самий рахує workflow під час setWebhook.
+export const hookSecret = async (env) => (await hex(`grapho-tg:${env.TELEGRAM_BOT_TOKEN}`)).slice(0, 48);
+
+export async function tg(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(`Telegram ${method}: ${j.description || r.status}`);
+  return j.result;
+}
+
+export async function botName(env) {
+  const c = await env.KV.get('tg:me');
+  if (c) return c;
+  const me = await tg(env, 'getMe');
+  await env.KV.put('tg:me', me.username, { expirationTtl: 7 * DAY });
+  return me.username;
+}
+
+export const getTeacher = (env) => env.KV.get('tg:teacher', 'json');
+
+export async function createInvite(env) {
+  const code = newKey();
+  await env.KV.put(`tginvite:${code}`, '1', { expirationTtl: 7 * DAY });
+  return { url: `https://t.me/${await botName(env)}?start=${code}`, exp: new Date(Date.now() + 7 * DAY * 1000).toISOString() };
+}
+
+// Вебхук: /start <код> з дійсного запрошення робить цей чат чатом викладача.
+export async function handleUpdate(env, upd, onConnected) {
+  const m = upd?.message;
+  if (!m?.chat?.id || m.chat.type !== 'private') return;
+  const text = (m.text || '').trim();
+  const teacher = await getTeacher(env);
+  const code = text.startsWith('/start') ? text.split(/\s+/)[1] : null;
+  if (code && /^[A-Za-z0-9]{8,32}$/.test(code) && (await env.KV.get(`tginvite:${code}`))) {
+    await env.KV.delete(`tginvite:${code}`);
+    const name = [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || m.from?.username || '';
+    await env.KV.put('tg:teacher', JSON.stringify({ chat_id: m.chat.id, name, at: new Date().toISOString() }));
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Γεια σας! Εδώ θα λαμβάνετε αυτόματα τις νέες ασκήσεις του μαθητή για έγκριση. Ευχαριστώ!' });
+    await onConnected?.();
+    return;
+  }
+  if (teacher && teacher.chat_id === m.chat.id) {
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Οι νέες ασκήσεις έρχονται εδώ αυτόματα. Για να εγκρίνετε, ανοίξτε τον σύνδεσμο του τελευταίου μηνύματος.' });
+    return;
+  }
+  await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Αυτό το bot είναι ιδιωτικό.' });
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const DAYS_EL = ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'];
+const dd = (iso) => {
+  if (!iso) return '';
+  const d = new Date(`${iso}T12:00:00Z`);
+  return `${DAYS_EL[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+const KIND_EL = { copy: 'αντιγραφή', accents: 'τονισμός', sentences: 'προτάσεις', message: 'μήνυμα', minitext: 'μικρό κείμενο', letter: 'γράμμα', letter_b: 'Θέμα Β', reading: 'ανάγνωση' };
+
+export function reviewMessage(items, url, resent) {
+  const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
+  return `<b>${resent ? 'Ασκήσεις για έγκριση' : 'Νέες ασκήσεις για έγκριση'}</b>\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, η άσκηση θα ανοίξει στον μαθητή την ημέρα της χωρίς έγκριση.`;
+}

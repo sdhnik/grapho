@@ -40,3 +40,9 @@ export const revokeShare = (key) => call('/revoke', { key });
 
 // Посилання для викладача на погодження кількох завдань (21 день).
 export const reviewLink = (ids) => call('/review', { ids });
+
+// Telegram-бот для викладача: стан, одноразове запрошення, відключення, надіслати зараз.
+export const tgStatus = () => call('/tg/status');
+export const tgInvite = () => call('/tg/invite', {});
+export const tgForget = () => call('/tg/forget', {});
+export const tgSend = () => call('/tg/send', {});

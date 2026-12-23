@@ -2,6 +2,7 @@ name: Сервер на Cloudflare
 
 # Розгортає воркер «grapho» (worker/) у ваш акаунт Cloudflare.
 # Потрібні секрети репозиторію CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID і GRAPHO_DATA_TOKEN (доступ до grapho-data).
+# Необов'язковий TELEGRAM_BOT_TOKEN: бот для викладача (погодження завдань).
 on:
   push:
     branches: [main]
@@ -46,6 +47,7 @@ jobs:
       - name: Розгорнути
         env:
           GRAPHO_DATA_TOKEN: ${{ secrets.GRAPHO_DATA_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           npx -y wrangler@4 deploy | tee deploy.log
           URL=$(grep -o 'https://grapho\.[a-z0-9-]*\.workers\.dev' deploy.log | head -1)
@@ -54,6 +56,14 @@ jobs:
             printf '%s' "$GRAPHO_DATA_TOKEN" | npx -y wrangler@4 secret put GRAPHO_DATA_TOKEN
           else
             echo "::warning::Немає секрету GRAPHO_DATA_TOKEN: сповіщення про відгук і сторінка викладача не працюватимуть"
+          fi
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            printf '%s' "$TELEGRAM_BOT_TOKEN" | npx -y wrangler@4 secret put TELEGRAM_BOT_TOKEN
+            SECRET=$(printf '%s' "grapho-tg:$TELEGRAM_BOT_TOKEN" | sha256sum | cut -c1-48)
+            R=$(curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d "url=$URL/tg/hook" -d "secret_token=$SECRET" -d 'allowed_updates=["message"]')
+            echo "$R" | grep -q '"ok":true' && echo "::notice title=telegram::вебхук підключено" || echo "::warning title=telegram::вебхук не підключено: $(echo "$R" | tr -d '\n' | cut -c1-200)"
+          else
+            echo "::notice title=telegram::Немає секрету TELEGRAM_BOT_TOKEN: бот для викладача вимкнено"
           fi
           sleep 5
           H=$(curl -s "$URL/health" | tr -d '\n:' )

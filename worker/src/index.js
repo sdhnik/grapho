@@ -3,7 +3,11 @@
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
-import { createReview, editableField, getReview, reviewPage } from './review.js';
+import { createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
+import { botName, createInvite, getTeacher, handleUpdate, hasBot, hookSecret, reviewMessage, tg } from './tg.js';
+import { nicosia } from './notices.js';
+
+const ORIGIN = 'https://grapho.sdhnik.workers.dev';
 
 const REPO = 'sdhnik/grapho-data';
 const ORIGINS = ['https://sdhnik.github.io', 'http://localhost:4173', 'http://localhost:5173'];
@@ -153,15 +157,57 @@ async function readFile(env, path) {
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), (c) => c.charCodeAt(0))));
 }
 
-// Раз на 15 хв: відгук готовий, час писати.
-export async function tick(env, now = new Date()) {
+// Завдання, які чекають погодження викладача (найближчі, ще не виконані й не погоджені).
+async function pendingReview(env, paths, read, tasks, program, now) {
+  const tr = program?.teacher_review;
+  if (!tr?.from) return [];
+  const today = nicosia(now).date;
+  const readingPaths = paths.filter((p) => /^reading\/tasks\/[^/]+\.json$/.test(p));
+  const reading = (await Promise.all(readingPaths.map((p) => read(p)))).filter(Boolean).map((t) => ({ ...t, reading: true }));
+  const all = [...Object.values(tasks).filter(Boolean), ...reading].filter((t) => t.id && needsReview(t, tr) && (!t.date || t.date >= today));
+  const done = (t) => (t.reading ? paths.some((p) => p.startsWith(`reading/results/${t.id}-`)) : paths.includes(`texts/${t.id}/text.json`));
+  const out = [];
+  for (const t of all) {
+    if (done(t)) continue;
+    const r = paths.includes(`review/${t.id}.json`) ? await read(`review/${t.id}.json`) : null;
+    if (r?.status === 'approved' || r?.status === 'changes') continue;
+    out.push({ ...t, resubmitted: r?.status === 'resubmitted', ver: r?.resubmitted_at || 'v1' });
+  }
+  return out.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+}
+
+// Надіслати викладачу в Telegram нові завдання на погодження (одне посилання на всі, що чекають).
+export async function autoReview(env, ctx, force = false) {
+  if (!hasBot(env)) return 0;
+  const teacher = await getTeacher(env);
+  if (!teacher) return 0;
+  const { paths, read, tasks, program, now } = ctx;
+  const pending = await pendingReview(env, paths, read, tasks, program, now);
+  const fresh = [];
+  for (const t of pending) if (force || !(await env.KV.get(`rvsent:${t.id}:${t.ver}`))) fresh.push(t);
+  if (!fresh.length) return 0;
+  const { key } = await createReview(env.KV, pending.map((t) => t.id));
+  await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: reviewMessage(pending, `${ORIGIN}/r/${key}`, fresh.length < pending.length), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+  for (const t of fresh) await env.KV.put(`rvsent:${t.id}:${t.ver}`, '1', { expirationTtl: 60 * 86400 });
+  await env.KV.put('tg:last', JSON.stringify({ at: now.toISOString(), ids: pending.map((t) => t.id) }));
+  return fresh.length;
+}
+
+async function dataCtx(env, now = new Date()) {
   const tree = await gh(env, '/git/trees/main?recursive=1');
   const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
   const read = (p) => (paths.includes(p) ? readFile(env, p).catch(() => null) : null);
   const taskPaths = paths.filter((p) => /^tasks\/[^/]+\.json$/.test(p));
   const tasks = Object.fromEntries(await Promise.all(taskPaths.map(async (p) => [p.slice(6, -5), await read(p)])));
+  return { paths, read, tasks, program: await read('program.json'), profile: await read('state/profile.json'), now };
+}
+
+// Раз на 15 хв: відгук готовий, час писати.
+export async function tick(env, now = new Date()) {
+  const ctx = await dataCtx(env, now);
+  const { paths, tasks, program, profile } = ctx;
   const seen = await env.KV.get('seen-feedback', 'json');
-  const notices = dueNotices({ paths, tasks, profile: await read('state/profile.json'), program: await read('program.json'), seenFeedback: seen, now });
+  const notices = dueNotices({ paths, tasks, profile, program, seenFeedback: seen, now });
   for (const n of notices) {
     if (n.once && (await env.KV.get(`once:${n.once}`))) continue;
     await broadcast(env, n.kind, n.data);
@@ -169,6 +215,7 @@ export async function tick(env, now = new Date()) {
   }
   const fbIds = paths.filter((p) => /^feedback\/[^/]+\.json$/.test(p)).map((p) => p.slice(9, -5));
   await env.KV.put('seen-feedback', JSON.stringify(fbIds));
+  await autoReview(env, ctx).catch((e) => console.warn('autoReview', e.message));
   return notices.length;
 }
 
@@ -176,7 +223,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
-    if (url.pathname === '/health') return json(req, { ok: true, version: 2, data: !!env.GRAPHO_DATA_TOKEN });
+    if (url.pathname === '/health') return json(req, { ok: true, version: 3, data: !!env.GRAPHO_DATA_TOKEN, bot: hasBot(env) });
     if (url.pathname === '/vapid') return json(req, { key: (await vapidKeys(env.KV)).pub });
 
     if (url.pathname === '/subscribe' && req.method === 'POST') {
@@ -233,6 +280,32 @@ export default {
       if (!ids.length) return json(req, { error: 'bad' }, 400);
       const r = await createReview(env.KV, ids);
       return json(req, { ...r, url: `${url.origin}/r/${r.key}` });
+    }
+    if (url.pathname === '/tg/hook' && req.method === 'POST') {
+      if (!hasBot(env) || req.headers.get('x-telegram-bot-api-secret-token') !== (await hookSecret(env))) return new Response('', { status: 403 });
+      const upd = await req.json().catch(() => null);
+      await handleUpdate(env, upd, async () => autoReview(env, await dataCtx(env), true)).catch((e) => console.warn('tg', e.message));
+      return new Response('ok');
+    }
+    if (url.pathname === '/tg/status') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      if (!hasBot(env)) return json(req, { bot: false });
+      const t = await getTeacher(env);
+      return json(req, { bot: true, username: await botName(env).catch(() => null), teacher: t ? { name: t.name, at: t.at } : null, last: await env.KV.get('tg:last', 'json') });
+    }
+    if (url.pathname === '/tg/invite' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      if (!hasBot(env)) return json(req, { error: 'no-bot' }, 409);
+      return json(req, await createInvite(env));
+    }
+    if (url.pathname === '/tg/forget' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      await env.KV.delete('tg:teacher');
+      return json(req, { ok: true });
+    }
+    if (url.pathname === '/tg/send' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      return json(req, { sent: await autoReview(env, await dataCtx(env), true) });
     }
     if (url.pathname.startsWith('/r/')) return reviewRoute(req, env, url).catch(() => new Response('Σφάλμα. Δοκιμάστε ξανά.', { status: 502 }));
     if (url.pathname.startsWith('/t/')) return teacher(req, env, url).catch(() => new Response('Σφάλμα. Δοκιμάστε ξανά.', { status: 502 }));
