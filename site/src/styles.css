@@ -1367,3 +1367,6 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
 
 /* Кнопки одразу під рядком без лінії: окремий відступ */
 .orow.last + .orow-edit { margin-top: 6px; }
+
+.week-print { width: 100%; margin-bottom: 12px; }
+.bunap { font-size: 10px; font-weight: 600; color: #8A8F91; }

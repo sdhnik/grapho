@@ -196,7 +196,14 @@ export async function autoReview(env, ctx, force = false) {
   const teacher = await getTeacher(env);
   if (!teacher) return 0;
   const { paths, read, tasks, program, now } = ctx;
-  const pending = await pendingReview(env, paths, read, tasks, program, now);
+  // Тижневий ритм (рішення учня 23.12): завдання тижня (пн–нд) ідуть викладачці одним повідомленням у понеділок
+  // з 8:00; перероблені й пізно створені на поточний тиждень — одразу. Уночі (22–8) нічого не надсилаємо.
+  const nz = nicosia(now);
+  if (!force && (nz.minutes < 8 * 60 || nz.minutes >= 22 * 60)) return 0;
+  const sun = new Date(`${nz.date}T12:00:00Z`);
+  sun.setUTCDate(sun.getUTCDate() + ((7 - nz.dow) % 7));
+  const weekEnd = sun.toISOString().slice(0, 10);
+  const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.resubmitted || !t.date || t.date <= weekEnd);
   const fresh = [];
   for (const t of pending) if (force || !(await env.KV.get(`rvsent:${t.id}:${t.ver}`))) fresh.push(t);
   if (!fresh.length) return 0;

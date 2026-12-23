@@ -1,6 +1,7 @@
 import { shown } from './write.jsx';
 import { useStore } from '../hooks.js';
 import { taskById, tasks } from '../data.js';
+import { unapproved } from '../status.js';
 
 // Бланк A4 за макетом FirstRunBlankDesktop: кутові мітки-скоби, шапка з кодом, для діагностики й завдань кроку 1
 // інструкція й текст у рамці, далі лінії. Для решти завдань бланк універсальний: лише мітки й лінії.
@@ -33,7 +34,7 @@ export function BlankSheet({ code }) {
       <i class="mark tl" /><i class="mark tr" /><i class="mark bl" /><i class="mark br" />
       <div class="bhead">
         <span lang="el">{diag ? 'Γράφω · Διάγνωση' : task?.kind === 'sim' ? `Γράφω · Προσομοίωση · ${task.part === 'B' ? 'Β' : 'Α'}` : 'Γράφω'}</span>
-        <span>{code || ''}</span>
+        <span>{task && unapproved(task) ? <small class="bunap">ще не погоджено · </small> : null}{code || ''}</span>
       </div>
       {sample && <div class="binstr">{INSTR[task.kind]}</div>}
       {sample && <div class="sample" lang="el" style={{ whiteSpace: "pre-line" }}>{sample}</div>}

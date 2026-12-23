@@ -21,8 +21,21 @@ export function reviewPending(t, now = new Date()) {
   return true;
 }
 export const isLocked = (t, now = new Date()) => (!!t?.date && t.date > isoDate(now)) || reviewPending(t, now);
-// Чи можна друкувати бланк заздалегідь: лише погоджене завдання.
-export const canPrint = (t) => !reviewPending(t);
+// Четвер тижня (пн–нд), до якого належить дата.
+export function thursdayOf(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
+  return isoDate(d);
+}
+// Чи можна друкувати бланк заздалегідь (рішення учня 23.12): погоджене — будь-коли;
+// непогоджене — з четверга свого тижня, щоб у четвер надрукувати всі бланки тижня разом.
+export const canPrint = (t, now = new Date()) => !reviewPending(t, now) || (!!t?.date && isoDate(now) >= thursdayOf(t.date));
+export const unapproved = (t) => needsReview(t) && reviewOf(t)?.status !== 'approved';
+// Бланки тижня для друку однією дією: завдання від руки з датою в цьому тижні (пн–нд), які ще можна друкувати.
+export function weekBlanks(list, now = new Date()) {
+  const thu = thursdayOf(isoDate(now));
+  return list.filter((t) => t.date && thursdayOf(t.date) === thu && !t.reading && canPrint(t, now) && (t.source_text || t.items || t.prompt_el) && (t.mode || 'hand') !== 'keyboard');
+}
 const DAY_ACC = ['неділю', 'понеділок', 'вівторок', 'середу', 'четвер', 'пʼятницю', 'суботу'];
 export function opensText(t) {
   if (reviewPending(t)) return reviewOf(t)?.status === 'changes' ? 'Викладач попросив змінити завдання' : 'Чекає погодження викладача';
