@@ -6,10 +6,9 @@ import { currentSim } from './sim.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { blankHref, canPrint, isLocked, opensText, reviewPending, sentAt, taskState } from '../status.js';
+import { blankHref, canPrint, isLocked, opensText, reviewPending, sentAt, taskState, unapproved, weekBlanks } from '../status.js';
 import { feedbackFor, program, readingTasks, reviewFor, teacherFor } from '../data.js';
 import { needsReview } from '../status.js';
-const unapproved = (t) => needsReview(t) && reviewFor(t.id)?.status !== 'approved';
 import { reviewLink } from '../push.js';
 import { useState } from 'preact/hooks';
 import { local, setLocal } from '../hooks.js';
@@ -47,7 +46,7 @@ function TaskCard({ t, main }) {
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>
       </div>
       <h3>{taskTitle(t)}</h3>
-      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}{!isLocked(t) && unapproved(t) ? ' · ще не погоджено' : ''}</div>
+      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}{unapproved(t) && (!isLocked(t) || canPrint(t)) ? ' · ще не погоджено' : ''}</div>
       {isLocked(t) ? (
         canPrint(t) ? (
           <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
@@ -78,6 +77,7 @@ export function Practice() {
   const open = [...openAll.filter((t) => !t.optional).slice(0, 2), ...openAll.filter((t) => t.optional)];
   const mine = rows.filter((r) => r.st !== 'open').reverse();
   const stepTasks = ctx.tasks.filter((t) => !t.optional && (t.step ?? 0) === step?.n);
+  const weekPrint = weekBlanks(openAll);
   const doneInStep = stepTasks.filter((t) => taskState(t.id, ctx) !== 'open').length;
   return (
     <>
@@ -94,6 +94,9 @@ export function Practice() {
               <span class="sec-label">Письмо</span>
               {step && stepTasks.length > 0 && <span class="sec-meta">крок {step.n}: {doneInStep} з {stepTasks.length}</span>}
             </div>
+            {weekPrint.length > 1 && (
+              <a class="btn outline week-print" href={`#/blank?codes=${weekPrint.map((t) => encodeURIComponent(t.code || t.id)).join(',')}`} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланків тижня · {weekPrint.length}</a>
+            )}
             {open.length ? (
               <div class="ptasks">
                 {open.map((t, i) => <TaskCard t={t} main={i === 0 && !t.optional} />)}

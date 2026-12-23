@@ -452,6 +452,17 @@ describe('бот викладача', () => {
     await handleUpdate(env, msg(9, '/start ABCDEFGH12'));
     expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
   });
+  it('непогоджений бланк друкується з четверга свого тижня, бланки тижня разом', async () => {
+    const st = await import('../src/status.js');
+    st.setReviewSource({ review: () => null, program: () => ({ teacher_review: { from: '2026-12-24', fallback: 'open' } }) });
+    expect(st.thursdayOf('2026-12-27')).toBe('2026-12-24');
+    expect(st.thursdayOf('2026-12-28')).toBe('2026-12-31');
+    const sat = { id: 's', date: '2026-12-26', kind: 'copy', source_text: 'x' };
+    expect(st.canPrint(sat, new Date('2026-12-23T10:00:00'))).toBe(false);
+    expect(st.canPrint(sat, new Date('2026-12-24T08:00:00'))).toBe(true);
+    const list = [{ id: 'a', date: '2026-12-24', kind: 'copy', source_text: 'x' }, sat, { id: 'n', date: '2026-12-31', kind: 'copy', source_text: 'x' }];
+    expect(st.weekBlanks(list, new Date('2026-12-24T08:00:00')).map((t) => t.id)).toEqual(['a', 's']);
+  });
   it('тестове запрошення не змінює чат викладача', async () => {
     const { handleUpdate } = await import('../../worker/src/tg.js');
     const kv = new Map([['tginvite:TESTCODE12', 'test'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);
