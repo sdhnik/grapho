@@ -1364,3 +1364,6 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
 .review-card > .btn { align-self: stretch; }
 @media (min-width: 900px) { .review-card { max-width: 980px; } .review-card > .btn { align-self: flex-start; min-width: 240px; } }
 .ptask:not(.ptask-main) .locked-note { color: #8A5A00; }
+
+/* Кнопки одразу під рядком без лінії: окремий відступ */
+.orow.last + .orow-edit { margin-top: 6px; }

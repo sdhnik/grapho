@@ -343,7 +343,7 @@ function TeacherBot() {
         <p class="ofoot">Бот ще не підключено: потрібен секрет TELEGRAM_BOT_TOKEN у репозиторії grapho.</p>
       ) : st.teacher ? (
         <>
-          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} />
+          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} last />
           <div class="orow-edit half">
             <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
