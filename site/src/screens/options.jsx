@@ -162,6 +162,16 @@ function Reminders() {
     } catch {}
     force((x) => x + 1);
   }
+  async function testLater() {
+    setMsg('Надсилаю…');
+    try {
+      await syncPush();
+      const r = await testPush([{ title: 'Час писати', body: 'Пробне: сповіщення доходять, навіть коли Γράφω закритий.', url: '#/options' }], true);
+      setMsg(r.later ? 'Сповіщення прийде приблизно за 2–3 хвилини. Закрий Γράφω й заблокуй екран.' : 'Не вдалося запланувати.');
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
   async function test() {
     setMsg('Надсилаю…');
     try {
@@ -195,6 +205,7 @@ function Reminders() {
       {phone && perm === 'granted' && pushReady() && (
         <div class="otest-wrap">
           <button class="btn outline otest" onClick={test}><Icon name="bell" size={18} />Надіслати пробне сповіщення</button>
+          <button class="btn outline otest" onClick={testLater} style={{ marginTop: '8px' }}><Icon name="clock" size={18} />Пробне через 2 хвилини</button>
           {msg && <p class="otest-msg" role="status">{msg}</p>}
         </div>
       )}

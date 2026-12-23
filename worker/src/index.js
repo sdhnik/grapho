@@ -235,6 +235,16 @@ export async function remindReview(env, ctx) {
   return pending.length;
 }
 
+async function sendLater(env) {
+  const p = await env.KV.get('pushlater', 'json');
+  if (!p || p.due > Date.now()) return;
+  await env.KV.delete('pushlater');
+  const s = await env.KV.get(`sub:${p.device}`, 'json');
+  if (!s) return;
+  const keys = await vapidKeys(env.KV);
+  for (const [i, x] of p.list.entries()) await sendPush(s.sub, { ...x, tag: `later-${i}` }, keys);
+}
+
 async function dataCtx(env, now = new Date()) {
   const tree = await gh(env, '/git/trees/main?recursive=1');
   const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
@@ -294,6 +304,11 @@ export default {
         .slice(0, 3)
         .map((x) => ({ title: x.title, body: String(x.body || '').slice(0, 120), url: /^#\/[\w/.%-]*$/.test(x.url || '') ? x.url : '#/' }));
       if (!list.length) list.push({ title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' });
+      // Відкладене пробне: щоб перевірити доставку, коли застосунок закритий і телефон спить
+      if (b.delay) {
+        await env.KV.put('pushlater', JSON.stringify({ device: b.device, due: Date.now() + 120000, list: list.slice(0, 1) }), { expirationTtl: 3600 });
+        return json(req, { status: 202, later: true });
+      }
       const keys = await vapidKeys(env.KV);
       let st = 0;
       for (const [i, x] of list.entries()) {
@@ -356,7 +371,9 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    if (!env.GRAPHO_DATA_TOKEN) return;
+    ctx.waitUntil(sendLater(env));
+    const d = new Date(event.scheduledTime || Date.now());
+    if (!env.GRAPHO_DATA_TOKEN || d.getUTCMinutes() % 15 || d.getUTCHours() < 6 || d.getUTCHours() > 20) return;
     ctx.waitUntil(tick(env));
   },
 };
