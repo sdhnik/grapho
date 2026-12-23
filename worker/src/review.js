@@ -135,7 +135,7 @@ var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.cre
 // Чи потребує завдання погодження (те саме правило, що в застосунку, status.js → needsReview).
 export function needsReview(t, tr) {
   if (!tr?.from || !t) return false;
-  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic' || t.source === 'teacher') return false;
+  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic') return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
 

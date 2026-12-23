@@ -409,7 +409,7 @@ describe('чистовик', () => {
 });
 
 describe('погодження з викладачем', () => {
-  it('нове завдання закрите до «Εγκρίνω», діагностика й завдання викладача — ні', async () => {
+  it('нове завдання закрите до «Εγκρίνω», діагностика — ні, завдання викладача теж на погодження', async () => {
     const st = await import('../src/status.js');
     const reviews = {};
     const prog = { teacher_review: { from: '2026-12-24' } };
@@ -424,7 +424,7 @@ describe('погодження з викладачем', () => {
     reviews.a = { status: 'approved' };
     expect(st.isLocked(t, now)).toBe(false);
     expect(st.isLocked({ id: 'b', date: '2026-12-26', kind: 'diagnostic' }, now)).toBe(false);
-    expect(st.isLocked({ id: 'c', date: '2026-12-26', kind: 'letter', source: 'teacher' }, now)).toBe(false);
+    expect(st.isLocked({ id: 'c', date: '2026-12-26', kind: 'letter', source: 'teacher' }, now)).toBe(true);
     expect(st.isLocked({ id: 'd', date: '2026-12-23', kind: 'copy' }, now)).toBe(false);
     prog.teacher_review.fallback = 'open';
     expect(st.isLocked({ id: 'e', date: '2026-12-26', kind: 'copy' }, now)).toBe(false);
