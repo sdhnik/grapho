@@ -185,7 +185,8 @@ async function pendingReview(env, paths, read, tasks, program, now) {
 // Надіслати викладачу в Telegram нові завдання на погодження (одне посилання на всі, що чекають).
 // Перевірка учнем: те саме повідомлення, але з тестовою сторінкою /r/demo; нічого не позначає й не зберігає.
 async function testReview(env, ctx, chat) {
-  const pending = await pendingReview(env, ctx);
+  const { paths, read, tasks, program, now } = ctx;
+  const pending = await pendingReview(env, paths, read, tasks, program, now);
   const items = pending.length ? pending : [{ date: null, kind: 'copy', id: 'demo' }];
   await tg(env, 'sendMessage', { chat_id: chat, text: reviewMessage(items, `${ORIGIN}/r/demo`, false) + '\n\n(Δοκιμή: ο σύνδεσμος ανοίγει δοκιμαστική σελίδα.)', parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
 }
