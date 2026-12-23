@@ -407,3 +407,27 @@ describe('чистовик', () => {
     expect(isTyped({ kind: 'message' }, new URLSearchParams('hand=1'))).toBe(false);
   });
 });
+
+describe('погодження з викладачем', () => {
+  it('нове завдання закрите до «Εγκρίνω», діагностика й завдання викладача — ні', async () => {
+    const st = await import('../src/status.js');
+    const reviews = {};
+    const prog = { teacher_review: { from: '2026-12-24' } };
+    st.setReviewSource({ review: (id) => reviews[id] || null, program: () => prog });
+    const now = new Date('2026-12-26T12:00:00');
+    const t = { id: 'a', date: '2026-12-26', kind: 'copy' };
+    expect(st.isLocked(t, now)).toBe(true);
+    expect(st.canPrint(t)).toBe(false);
+    expect(st.opensText(t)).toBe('Чекає погодження викладача');
+    reviews.a = { status: 'changes', comment: 'x' };
+    expect(st.opensText(t)).toBe('Викладач попросив змінити завдання');
+    reviews.a = { status: 'approved' };
+    expect(st.isLocked(t, now)).toBe(false);
+    expect(st.isLocked({ id: 'b', date: '2026-12-26', kind: 'diagnostic' }, now)).toBe(false);
+    expect(st.isLocked({ id: 'c', date: '2026-12-26', kind: 'letter', source: 'teacher' }, now)).toBe(false);
+    expect(st.isLocked({ id: 'd', date: '2026-12-23', kind: 'copy' }, now)).toBe(false);
+    prog.teacher_review.fallback = 'open';
+    expect(st.isLocked({ id: 'e', date: '2026-12-26', kind: 'copy' }, now)).toBe(false);
+    st.setReviewSource({ review: () => null, program: () => null });
+  });
+});

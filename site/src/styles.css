@@ -1349,3 +1349,18 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
   .cc-bar .cc-btns .btn { min-width: 160px; }
   .fb-main > .cc-score, .fb-main > .cc-chips, .fb-main > .cc-text, .fb-main > .cc-card, .fb-main > .fb-bar { max-width: 760px; }
 }
+
+/* Погодження завдань із викладачем */
+.review-card { background: #FDF6E7; border-radius: 22px; padding: 14px 16px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.review-card.done { background: var(--accent-soft); }
+.rv-h { display: flex; gap: 10px; align-items: flex-start; }
+.rv-h svg { flex: none; margin-top: 2px; color: #8A5A00; }
+.review-card.done .rv-h svg { color: var(--accent-deep); }
+.rv-h b { font-size: 15px; }
+.rv-sub { font-size: 13px; color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
+.rv-ch { color: #8A5A00; font-weight: 600; }
+.rv-link { display: flex; gap: 8px; }
+.rv-link input { flex: 1; min-width: 0; border: 1.5px solid #E5D6B3; border-radius: 999px; padding: 0 14px; height: 44px; font: inherit; font-size: 13px; background: #fff; color: var(--ink-2); }
+.review-card > .btn { align-self: stretch; }
+@media (min-width: 900px) { .review-card { max-width: 980px; } .review-card > .btn { align-self: flex-start; min-width: 240px; } }
+.ptask:not(.ptask-main) .locked-note { color: #8A5A00; }

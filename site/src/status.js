@@ -2,9 +2,30 @@
 import { isoDate, nextCheck } from './schedule.js';
 
 // Завдання з датою відкривається лише в свій день (рішення користувача 2026-12-21).
-export const isLocked = (t, now = new Date()) => !!t?.date && t.date > isoDate(now);
+// Погодження з викладачем (рішення учня 2026-12-23): нове завдання відкривається лише після «Εγκρίνω».
+// Джерело даних підключає data.js, щоб тут лишалися чисті функції без імпорту знімка.
+let src = { review: () => null, program: () => null };
+export const setReviewSource = (s) => { src = s; };
+export function needsReview(t) {
+  const tr = src.program()?.teacher_review;
+  if (!tr?.from || !t) return false;
+  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic' || t.source === 'teacher') return false;
+  return (t.date || '9999-12-31') >= tr.from;
+}
+export const reviewOf = (t) => (t ? src.review(t.id) : null);
+export function reviewPending(t, now = new Date()) {
+  if (!needsReview(t)) return false;
+  if (reviewOf(t)?.status === 'approved') return false;
+  const tr = src.program()?.teacher_review || {};
+  if (tr.fallback === 'open' && t.date && t.date <= isoDate(now)) return false;
+  return true;
+}
+export const isLocked = (t, now = new Date()) => (!!t?.date && t.date > isoDate(now)) || reviewPending(t, now);
+// Чи можна друкувати бланк заздалегідь: лише погоджене завдання.
+export const canPrint = (t) => !reviewPending(t);
 const DAY_ACC = ['неділю', 'понеділок', 'вівторок', 'середу', 'четвер', 'пʼятницю', 'суботу'];
 export function opensText(t) {
+  if (reviewPending(t)) return reviewOf(t)?.status === 'changes' ? 'Викладач попросив змінити завдання' : 'Чекає погодження викладача';
   const d = new Date(`${t.date}T12:00:00`);
   return `Відкриється в ${DAY_ACC[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }

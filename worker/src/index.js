@@ -3,6 +3,7 @@
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
+import { createReview, editableField, getReview, reviewPage } from './review.js';
 
 const REPO = 'sdhnik/grapho-data';
 const ORIGINS = ['https://sdhnik.github.io', 'http://localhost:4173', 'http://localhost:5173'];
@@ -119,6 +120,34 @@ async function teacher(req, env, url) {
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
 }
 
+// Сторінка погодження завдань: GET — список завдань, POST — відповідь викладача на одне завдання.
+async function reviewRoute(req, env, url) {
+  const key = url.pathname.split('/')[2];
+  const review = await getReview(env.KV, key);
+  if (!review) return gone();
+  const load = async (id) => (await tryRead(env, `tasks/${id}.json`)) || (await tryRead(env, `reading/tasks/${id}.json`).then((t) => (t ? { ...t, reading: true } : null)));
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    if (!review.ids.includes(b.id) || !['approved', 'changes'].includes(b.status)) return Response.json({ error: 'bad' }, { status: 400 });
+    const t = await load(b.id);
+    if (!t) return Response.json({ error: 'gone' }, { status: 404 });
+    const f = editableField(t);
+    const edited = f && typeof b.edited === 'string' && b.edited.trim() && b.edited.trim() !== String(t[f]).trim() ? { [f]: b.edited.trim().slice(0, 4000) } : null;
+    const at = new Date().toISOString();
+    await putJson(env, `review/${b.id}.json`, { id: b.id, status: b.status, comment: String(b.comment || '').slice(0, 2000), ...(edited ? { edited } : {}), saved_at: at }, `Викладач: ${b.status === 'approved' ? 'погоджено' : 'потрібні зміни'} ${b.id}`);
+    const title = t.title_uk || b.id;
+    await broadcast(env, 'feedback', { title: b.status === 'approved' ? 'Викладач погодив завдання' : 'Викладач просить змінити завдання', body: title, url: '#/practice', tag: `review-${b.id}` }).catch(() => 0);
+    return Response.json({ ok: true });
+  }
+  const tasks = {};
+  const saved = {};
+  for (const id of review.ids) {
+    tasks[id] = await load(id);
+    saved[id] = await tryRead(env, `review/${id}.json`);
+  }
+  return new Response(reviewPage({ key, review, tasks, saved }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+}
+
 async function readFile(env, path) {
   const f = await gh(env, `/contents/${path}`);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), (c) => c.charCodeAt(0))));
@@ -197,6 +226,15 @@ export default {
       if (b.key) await env.KV.delete(`share:${b.key}`);
       return json(req, { ok: true });
     }
+    if (url.pathname === '/review' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      const b = await req.json();
+      const ids = (Array.isArray(b.ids) ? b.ids : []).filter((x) => typeof x === 'string' && /^[\w.-]+$/.test(x)).slice(0, 40);
+      if (!ids.length) return json(req, { error: 'bad' }, 400);
+      const r = await createReview(env.KV, ids);
+      return json(req, { ...r, url: `${url.origin}/r/${r.key}` });
+    }
+    if (url.pathname.startsWith('/r/')) return reviewRoute(req, env, url).catch(() => new Response('Σφάλμα. Δοκιμάστε ξανά.', { status: 502 }));
     if (url.pathname.startsWith('/t/')) return teacher(req, env, url).catch(() => new Response('Σφάλμα. Δοκιμάστε ξανά.', { status: 502 }));
     return new Response('Γράφω', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },

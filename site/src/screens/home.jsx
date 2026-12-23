@@ -3,7 +3,7 @@ import { SyncNote, fmtDay, fmtLong, fmtTime, nDays, nWords, taskTitle } from './
 import { Icon, Logo } from '../icons.jsx';
 import { local, useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { blankHref, homeCard, opensText, sentAt, taskState } from '../status.js';
+import { blankHref, canPrint, homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
 import { data, feedbackFor, program, teacherFor } from '../data.js';
 import { stepFor } from '../program.js';
@@ -121,7 +121,7 @@ function TaskHero({ task, when, primary = true, locked = false }) {
       {locked ? (
         <div class="hero-actions">
           <div class="locked-note"><Icon name="clock" size={18} />{opensText(task)}</div>
-          <a class="btn outline" href={blankHref(task)}><Icon name="print" size={18} />Друк бланку</a>
+          {canPrint(task) && <a class="btn outline" href={blankHref(task)}><Icon name="print" size={18} />Друк бланку</a>}
         </div>
       ) : (
       <div class="hero-actions">

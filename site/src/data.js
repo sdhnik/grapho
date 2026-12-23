@@ -3,8 +3,9 @@
 import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 import { correctedText } from './marks.js';
+import { setReviewSource } from './status.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -70,10 +71,16 @@ export const pagesOf = (id) =>
     .map((p) => ({ path: p, sha: snap.tree[p] }));
 
 // Завдання за порядком id (дата + номер); пілотні не показуємо.
+// Правки викладача з погодження (review/<id>.json → edited) замінюють текст завдання.
+export const reviewFor = (id) => fileData(`review/${id}.json`);
+const withReview = (t) => {
+  const e = t && reviewFor(t.id)?.edited;
+  return e ? { ...t, ...e, edited_by_teacher: true } : t;
+};
 export function tasks() {
   return Object.entries(snap.files)
     .filter(([p]) => p.startsWith('tasks/'))
-    .map(([, f]) => f.data)
+    .map(([, f]) => withReview(f.data))
     .filter((t) => t && t.id && !t.pilot && t.kind !== 'sim')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 }
@@ -82,7 +89,7 @@ const CLEAN_KINDS = ['message', 'minitext', 'letter'];
 export const canClean = (t) => !!t && CLEAN_KINDS.includes(t.kind) && !t.clean_of;
 export const cleanId = (id) => `${id}-c`;
 export function taskById(id) {
-  const t = fileData(`tasks/${id}.json`);
+  const t = withReview(fileData(`tasks/${id}.json`));
   if (t || !id || !id.endsWith('-c')) return t;
   const base = fileData(`tasks/${id.slice(0, -2)}.json`);
   if (!canClean(base)) return null;
@@ -103,10 +110,10 @@ export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || 
 export const readingTasks = () =>
   Object.entries(snap.files)
     .filter(([p]) => p.startsWith('reading/tasks/'))
-    .map(([, f]) => f.data)
+    .map(([, f]) => withReview(f.data))
     .filter((t) => t && t.id && !t.sim)
     .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
-export const readingTask = (id) => fileData(`reading/tasks/${id}.json`);
+export const readingTask = (id) => withReview(fileData(`reading/tasks/${id}.json`));
 export const readingResults = (id) =>
   Object.entries(snap.files)
     .filter(([p]) => p.startsWith(`reading/results/${id}-`))
@@ -139,3 +146,5 @@ export const allFeedback = () =>
     .filter(([p]) => /^feedback\/[^/]+\.json$/.test(p))
     .map(([, f]) => f.data)
     .filter(Boolean);
+
+setReviewSource({ review: (id) => reviewFor(id), program: () => program() });
