@@ -63,8 +63,12 @@ function taskBody(t, saved) {
   const val = saved?.edited?.[f] ?? t[f];
   const pts = t.points_el?.length ? `<ul class="pts">${t.points_el.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
   const items = t.items?.length ? `<ol class="items">${t.items.map((it) => `<li>${esc(Array.isArray(it) ? it.join(' / ') : it.prompt || it.words || it)}</li>`).join('')}</ol>` : '';
-  const range = t.words_range ? `<p class="hint">${t.words_range[0]}–${t.words_range[1]} λέξεις</p>` : t.words ? `<p class="hint">${esc(t.words)} λέξεις</p>` : '';
-  return `${f ? `<textarea name="edited" rows="${Math.min(16, Math.max(4, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea><p class="hint">${saved?.edited ? 'Το κείμενο έχει διορθωθεί από εσάς.' : 'Μπορείτε να διορθώσετε το κείμενο εδώ.'}</p>` : ''}${pts}${items}${range}`;
+  const meta = [t.words_range ? `${t.words_range[0]}–${t.words_range[1]} λέξεις` : t.words ? `${t.words} λέξεις` : ''].filter(Boolean).join('');
+  const field = f
+    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${meta && !pts ? `<div class="hint">${esc(meta)}</div>` : ''}</div>`
+    : '';
+  const ptsBlock = pts ? `<div class="fld"><div class="lbl">Σημεία που πρέπει να καλύψει</div>${pts}${meta ? `<div class="hint">${esc(meta)}</div>` : ''}</div>` : '';
+  return `${field}${ptsBlock}${items}`;
 }
 
 export function reviewPage({ key, review, tasks, saved, demo = false }) {
@@ -78,7 +82,7 @@ export function reviewPage({ key, review, tasks, saved, demo = false }) {
       return `<form class="task" data-id="${esc(id)}">
 <div class="th"><div><div class="k">${esc(kind)}</div><div class="d">${esc(dayEl(t.date))}${t.minutes ? ` · ${esc(t.minutes)}′` : ''}</div></div>${state}</div>
 ${taskBody(t, s)}
-<textarea name="comment" rows="2" placeholder="Σχόλιο (προαιρετικό)">${esc(s?.comment || '')}</textarea>
+<div class="fld cmt"><div class="lbl">Σχόλιο<span>προαιρετικό</span></div><textarea name="comment" rows="2" placeholder="Π.χ. τι να αλλάξει">${esc(s?.comment || '')}</textarea></div>
 <div class="btns"><button type="submit" name="status" value="approved" class="ok">Εγκρίνω</button><button type="submit" name="status" value="changes" class="ch">Θέλει αλλαγές</button></div>
 <p class="msg" aria-live="polite"></p>
 </form>`;
@@ -99,7 +103,7 @@ textarea:focus{outline:none;border-color:#1BB5A5}.hint{font-size:13px;color:#5C6
 .ans{display:block;font-size:13px;color:#0B7A70}.opts{font-size:14px;color:#3A4245}.pts{margin:0;padding-left:20px}
 .btns{display:flex;gap:10px}.btns button{flex:1;height:46px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
 .ok{background:#1BB5A5;color:#fff}.ok:hover{background:#159A8C}.ch{background:#fff;color:#16191B;border:1.5px solid #D5DBDC!important}.ch:hover{background:#F7F9F9}
-.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
+.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.fld{display:flex;flex-direction:column;gap:6px}.lbl{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3A4245;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lbl span{font-weight:600;text-transform:none;letter-spacing:0;color:#5C6669}.fld.cmt{border-top:1px solid #DDE3E3;padding-top:12px;margin-top:4px}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
 </style></head><body><main>
 ${demo ? '<p class="demo">Δοκιμαστική σελίδα: τίποτα δεν αποθηκεύεται.</p>' : ''}<h1>Έγκριση ασκήσεων</h1>
 <p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση.</p>
