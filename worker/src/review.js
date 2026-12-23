@@ -55,7 +55,7 @@ function readingBody(t) {
     .join('');
   const bank = t.bank?.length ? `<p class="hint">Λέξεις: ${t.bank.map(esc).join(', ')}</p>` : '';
   const ends = t.endings?.length ? `<p class="hint">Καταλήξεις: ${t.endings.map((e) => `${esc(e.k ?? '')}) ${esc(e.t ?? e)}`).join(' · ')}</p>` : '';
-  return `${t.instruction_el ? `<p class="instr">${esc(t.instruction_el)}</p>` : ''}${texts}${bank}${ends}<ol class="items">${items}</ol>`;
+  return `${t.instruction_el ? `<p class="instr">${esc(t.instruction_el)}</p>` : ''}${texts}${bank}${ends}<ol class="items" start="${t.items?.[0]?.example ? 0 : 1}">${items}</ol>`;
 }
 
 function taskBody(t, saved) {
