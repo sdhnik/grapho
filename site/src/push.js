@@ -37,3 +37,6 @@ export const testPush = (samples) => call('/test', { device: DEVICE, samples });
 // Посилання для викладача на один текст (14 днів). revoke — ключ попереднього, щоб його скасувати.
 export const shareText = (id, revoke) => call('/share', { id, revoke });
 export const revokeShare = (key) => call('/revoke', { key });
+
+// Посилання для викладача на погодження кількох завдань (21 день).
+export const reviewLink = (ids) => call('/review', { ids });

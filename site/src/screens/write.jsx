@@ -7,7 +7,7 @@ import { enqueue } from '../queue.js';
 import { compress } from '../photo.js';
 import { DEVICE, BUILD, isPhone } from '../gh.js';
 import { statusCtx } from '../ctx.js';
-import { blankHref as blankLink, isLocked, opensText, taskState } from '../status.js';
+import { blankHref as blankLink, canPrint, isLocked, opensText, reviewOf, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
 import { TypeSentences, TypeText, isTyped } from './type.jsx';
 
@@ -60,8 +60,14 @@ export function Write({ id, q }) {
         <main class="main">
           <div class="card">
             <h2>{opensText(task)}</h2>
-            <p class="sub">Завдання відкривається лише у свій день письма. Бланк можна роздрукувати заздалегідь.</p>
-            <a class="btn" style={{ marginTop: '12px' }} href={blankLink(task)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
+            {canPrint(task) ? (
+              <>
+                <p class="sub">Завдання відкривається лише у свій день письма. Бланк можна роздрукувати заздалегідь.</p>
+                <a class="btn" style={{ marginTop: '12px' }} href={blankLink(task)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
+              </>
+            ) : (
+              <p class="sub">{reviewOf(task)?.status === 'changes' ? `Коментар викладача: ${reviewOf(task).comment || 'без коментаря'}. Готую нову версію.` : 'Кожне завдання спершу погоджує викладач. Посилання для викладача — у Практиці.'}</p>
+            )}
           </div>
         </main>
       </>

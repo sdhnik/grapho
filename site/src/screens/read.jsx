@@ -7,7 +7,7 @@ import { local, navReplace, setLocal, useStore } from '../hooks.js';
 import { readingResults, readingTask, readingTasks } from '../data.js';
 import { DEVICE } from '../gh.js';
 import { putOut } from '../outbox.js';
-import { isLocked } from '../status.js';
+import { isLocked, opensText, reviewPending } from '../status.js';
 import { LETTERS, RTYPES, TF, fmtSec, lookup, scoreReading, scored, tokenize, usedAnswers, verdict, wordKey } from '../reading.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
@@ -253,7 +253,7 @@ export function Read({ id }) {
     return (
       <>
         <Header title="Читання" back="#/practice" />
-        <main class="main"><div class="card"><p class="sub">Це завдання відкриється {task.date.split('-').reverse().slice(0, 2).join('.')}.</p></div></main>
+        <main class="main"><div class="card"><p class="sub">{reviewPending(task) ? `${opensText(task)}.` : `Це завдання відкриється ${task.date.split('-').reverse().slice(0, 2).join('.')}.`}</p></div></main>
       </>
     );
   }

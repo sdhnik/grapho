@@ -6,8 +6,12 @@ import { currentSim } from './sim.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { blankHref, isLocked, sentAt, taskState } from '../status.js';
-import { feedbackFor, program, readingTasks, teacherFor } from '../data.js';
+import { blankHref, canPrint, isLocked, opensText, reviewPending, sentAt, taskState } from '../status.js';
+import { feedbackFor, program, readingTasks, reviewFor, teacherFor } from '../data.js';
+import { needsReview } from '../status.js';
+import { reviewLink } from '../push.js';
+import { useState } from 'preact/hooks';
+import { local, setLocal } from '../hooks.js';
 import { stepFor } from '../program.js';
 import { isoDate, schedule } from '../schedule.js';
 
@@ -44,9 +48,11 @@ function TaskCard({ t, main }) {
       <h3>{taskTitle(t)}</h3>
       <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}</div>
       {isLocked(t) ? (
-        <>
+        canPrint(t) ? (
           <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
-        </>
+        ) : (
+          <span class="locked-note"><Icon name="clock" size={16} />{opensText(t)}</span>
+        )
       ) : (
         <a class={`btn${main ? '' : ' outline'}`} href={`#/write/${t.id}`}>Почати</a>
       )}
@@ -80,6 +86,7 @@ export function Practice() {
       </header>
       <main class="main">
         <SyncNote />
+        <ReviewCard openTasks={openAll} />
         <div class="pr-grid">
           <div class="pr-col">
             <div class="sec-row">
@@ -160,6 +167,56 @@ function ReadTiles() {
         );
         return href ? <a class={`rtile${open ? ' open' : ''}`} href={href}>{body}</a> : <div class="rtile">{body}</div>;
       })}
+    </div>
+  );
+}
+
+// Погодження з викладачем: завдання, які ще чекають «Εγκρίνω», і посилання для викладача.
+function ReviewCard({ openTasks }) {
+  const today = isoDate(new Date());
+  const all = [...openTasks, ...readingTasks().filter((t) => !readResult(t.id))].filter((t) => needsReview(t) && (!t.date || t.date >= today));
+  const pending = all.filter((t) => reviewFor(t.id)?.status !== 'approved');
+  const changes = pending.filter((t) => reviewFor(t.id)?.status === 'changes');
+  const [link, setLink] = useState(() => local('review.link', null));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [copied, setCopied] = useState(false);
+  if (!all.length) return null;
+  const ids = pending.map((t) => t.id);
+  const fresh = link && ids.every((id) => link.ids.includes(id)) && new Date(link.exp) > new Date();
+  const make = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await reviewLink(ids);
+      const v = { url: r.url, exp: r.exp, ids };
+      setLink(v); setLocal('review.link', v);
+    } catch (e) {
+      setErr('Не вдалося створити посилання. Перевір інтернет і спробуй ще раз.');
+    } finally { setBusy(false); }
+  };
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ title: 'Γράφω', text: 'Ασκήσεις για έγκριση', url: link.url }); return; } catch {} }
+    await navigator.clipboard?.writeText(link.url); setCopied(true); setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div class={`review-card${pending.length ? '' : ' done'}`}>
+      <div class="rv-h">
+        <Icon name={pending.length ? 'clock' : 'check'} size={20} />
+        <div style={{ flex: '1' }}>
+          <b>{pending.length ? `На погодженні у викладача: ${pending.length}` : 'Усі найближчі завдання погоджено'}</b>
+          <div class="rv-sub">{pending.length ? pending.map((t) => taskTitle(t)).join(' · ') : `${all.length} погоджено викладачем`}</div>
+          {changes.length > 0 && <div class="rv-sub rv-ch">Викладач просить змінити: {changes.map((t) => taskTitle(t)).join(', ')}. Нова версія буде після перевірки.</div>}
+        </div>
+      </div>
+      {pending.length > 0 && (fresh ? (
+        <div class="rv-link">
+          <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+          <button class="btn" onClick={share}>{copied ? 'Скопійовано' : navigator.share ? 'Надіслати' : 'Копіювати'}</button>
+        </div>
+      ) : (
+        <button class="btn" disabled={busy} onClick={make}>{busy ? 'Створюю…' : 'Посилання для викладача'}</button>
+      ))}
+      {err && <div class="rv-sub rv-ch">{err}</div>}
     </div>
   );
 }
