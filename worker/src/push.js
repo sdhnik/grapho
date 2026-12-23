@@ -66,7 +66,8 @@ export async function sendPush(sub, data, keys, subject = 'mailto:grapho@example
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       TTL: '43200',
-      Urgency: 'normal',
+      // high: Android (Doze) доставляє одразу, навіть коли застосунок закритий і телефон у сні
+      Urgency: 'high',
     },
     body,
   });
