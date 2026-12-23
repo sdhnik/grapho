@@ -3,7 +3,7 @@
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
-import { createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
+import { DEMO, createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
 import { botName, createInvite, getTeacher, handleUpdate, hasBot, hookSecret, reviewMessage, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
@@ -127,6 +127,10 @@ async function teacher(req, env, url) {
 // Сторінка погодження завдань: GET — список завдань, POST — відповідь викладача на одне завдання.
 async function reviewRoute(req, env, url) {
   const key = url.pathname.split('/')[2];
+  if (key === 'demo') {
+    if (req.method === 'POST') return Response.json({ ok: true, demo: true });
+    return new Response(reviewPage({ key, ...DEMO, demo: true }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  }
   const review = await getReview(env.KV, key);
   if (!review) return gone();
   const load = async (id) => (await tryRead(env, `tasks/${id}.json`)) || (await tryRead(env, `reading/tasks/${id}.json`).then((t) => (t ? { ...t, reading: true } : null)));
