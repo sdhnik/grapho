@@ -141,6 +141,8 @@ async function reviewRoute(req, env, url) {
     if (!t) return Response.json({ error: 'gone' }, { status: 404 });
     const f = editableField(t);
     const edited = f && typeof b.edited === 'string' && b.edited.trim() && b.edited.trim() !== String(t[f]).trim() ? { [f]: b.edited.trim().slice(0, 4000) } : null;
+    // Правки викладача — це погодження з правками; «інше завдання» лише з поясненням і без правок.
+    if (b.status === 'changes' && (edited || !String(b.comment || '').trim())) return Response.json({ error: edited ? 'edited' : 'reason' }, { status: 400 });
     const at = new Date().toISOString();
     await putJson(env, `review/${b.id}.json`, { id: b.id, status: b.status, comment: String(b.comment || '').slice(0, 2000), ...(edited ? { edited } : {}), saved_at: at }, `Викладач: ${b.status === 'approved' ? 'погоджено' : 'потрібні зміни'} ${b.id}`);
     const title = t.title_uk || b.id;
