@@ -183,6 +183,13 @@ async function pendingReview(env, paths, read, tasks, program, now) {
 }
 
 // Надіслати викладачу в Telegram нові завдання на погодження (одне посилання на всі, що чекають).
+// Перевірка учнем: те саме повідомлення, але з тестовою сторінкою /r/demo; нічого не позначає й не зберігає.
+async function testReview(env, ctx, chat) {
+  const pending = await pendingReview(env, ctx);
+  const items = pending.length ? pending : [{ date: null, kind: 'copy', id: 'demo' }];
+  await tg(env, 'sendMessage', { chat_id: chat, text: reviewMessage(items, `${ORIGIN}/r/demo`, false) + '\n\n(Δοκιμή: ο σύνδεσμος ανοίγει δοκιμαστική σελίδα.)', parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+}
+
 export async function autoReview(env, ctx, force = false) {
   if (!hasBot(env)) return 0;
   const teacher = await getTeacher(env);
@@ -290,7 +297,7 @@ export default {
     if (url.pathname === '/tg/hook' && req.method === 'POST') {
       if (!hasBot(env) || req.headers.get('x-telegram-bot-api-secret-token') !== (await hookSecret(env))) return new Response('', { status: 403 });
       const upd = await req.json().catch(() => null);
-      await handleUpdate(env, upd, async () => autoReview(env, await dataCtx(env), true)).catch((e) => console.warn('tg', e.message));
+      await handleUpdate(env, upd, async () => autoReview(env, await dataCtx(env), true), async (chat) => testReview(env, await dataCtx(env), chat)).catch((e) => console.warn('tg', e.message));
       return new Response('ok');
     }
     if (url.pathname === '/tg/status') {
@@ -302,7 +309,7 @@ export default {
     if (url.pathname === '/tg/invite' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       if (!hasBot(env)) return json(req, { error: 'no-bot' }, 409);
-      return json(req, await createInvite(env));
+      return json(req, await createInvite(env, url.searchParams.get("test") === "1"));
     }
     if (url.pathname === '/tg/forget' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
