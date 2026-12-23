@@ -58,18 +58,36 @@ function readingBody(t) {
   return `${t.instruction_el ? `<p class="instr">${esc(t.instruction_el)}</p>` : ''}${texts}${bank}${ends}<ol class="items" start="${t.items?.[0]?.example ? 0 : 1}">${items}</ol>`;
 }
 
+// Що робить учень: формулювання грецькою, за змістом те саме, що бачить учень у застосунку.
+const noAccents = (x) => String(x ?? '').normalize('NFD').replace(/[\u0301\u0341]/g, '').normalize('NFC');
+function howEl(t) {
+  const range = t.words_range ? `${t.words_range[0]}–${t.words_range[1]} λέξεων` : t.words ? `${t.words} λέξεων` : '';
+  const hand = (t.mode || 'hand') === 'keyboard' ? 'στον υπολογιστή' : 'με το χέρι, σε έντυπο φύλλο, και το φωτογραφίζει';
+  const what = {
+    copy: 'Ο μαθητής αντιγράφει το κείμενο γράμμα προς γράμμα, με όλους τους τόνους',
+    accents: 'Ο μαθητής παίρνει το κείμενο χωρίς τόνους, το αντιγράφει και βάζει τους τόνους',
+    sentences: 'Ο μαθητής φτιάχνει μία πρόταση από κάθε ομάδα λέξεων: αλλάζει τους τύπους, προσθέτει άρθρα και προθέσεις',
+    message: `Ο μαθητής γράφει μήνυμα${range ? ` ${range}` : ''} και καλύπτει όλα τα σημεία`,
+    minitext: `Ο μαθητής γράφει σύντομο κείμενο${range ? ` ${range}` : ''}`,
+    letter: `Ο μαθητής γράφει γράμμα${range ? ` ${range}` : ''} και καλύπτει όλα τα σημεία`,
+  }[t.kind];
+  if (!what) return '';
+  return `<div class="how"><b>Τι κάνει ο μαθητής:</b> ${esc(what)}, ${esc(hand)}.${t.minutes ? ` Χρόνος: περίπου ${esc(t.minutes)} λεπτά.` : ''} Μετά η εφαρμογή διορθώνει το κείμενο και του δείχνει τα λάθη.</div>`;
+}
+
 function taskBody(t, saved) {
-  if (t.reading) return readingBody(t);
+  if (t.reading) return `<div class="how"><b>Τι κάνει ο μαθητής:</b> διαβάζει τα κείμενα και απαντά στις ερωτήσεις στην εφαρμογή${t.minutes ? `, περίπου ${esc(t.minutes)} λεπτά` : ''}. Εδώ οι σωστές απαντήσεις φαίνονται με πράσινο.</div>${readingBody(t)}`;
   const f = editableField(t);
   const val = saved?.edited?.[f] ?? t[f];
   const pts = t.points_el?.length ? `<ul class="pts">${t.points_el.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
   const items = t.items?.length ? `<ol class="items">${t.items.map((it) => `<li>${esc(Array.isArray(it) ? it.join(' / ') : it.prompt || it.words || it)}</li>`).join('')}</ol>` : '';
   const meta = [t.words_range ? `${t.words_range[0]}–${t.words_range[1]} λέξεις` : t.words ? `${t.words} λέξεις` : ''].filter(Boolean).join('');
   const field = f
-    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" data-orig="${esc(t[f])}" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${!pts && t.words_range ? `<div class="hint">${esc(meta)}</div>` : !pts ? `<div class="hint wc">${countWords(val)} λέξεις</div>` : ''}</div>`
+    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : t.kind === 'accents' ? 'Σωστό κείμενο, με τόνους' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" data-orig="${esc(t[f])}" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${!pts && t.words_range ? `<div class="hint">${esc(meta)}</div>` : !pts ? `<div class="hint wc">${countWords(val)} λέξεις</div>` : ''}</div>`
     : '';
   const ptsBlock = pts ? `<div class="fld"><div class="lbl">Σημεία που πρέπει να καλύψει</div>${pts}${meta ? `<div class="hint">${esc(meta)}</div>` : ''}</div>` : '';
-  return `${field}${ptsBlock}${items}`;
+  const seen = t.kind === 'accents' && f === 'source_text' ? `<div class="fld"><div class="lbl">Τι βλέπει ο μαθητής<span>χωρίς τόνους</span></div><div class="rtext seen" lang="el">${esc(noAccents(val))}</div></div>` : '';
+  return `${howEl(t)}${seen}${field}${ptsBlock}${items}`;
 }
 
 export function reviewPage({ key, review, tasks, saved, demo = false }) {
@@ -106,7 +124,7 @@ textarea:focus{outline:none;border-color:#1BB5A5}.hint{font-size:13px;color:#5C6
 .ans{display:block;font-size:13px;color:#0B7A70}.opts{font-size:14px;color:#3A4245}.pts{margin:0;padding-left:20px}
 .btns{display:flex;gap:10px}.btns button{flex:1;height:46px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
 .ok{background:#1BB5A5;color:#fff}.ok:hover{background:#159A8C}.ch{background:#fff;color:#16191B;border:1.5px solid #D5DBDC!important}.ch:hover{background:#F7F9F9}
-.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.fld{display:flex;flex-direction:column;gap:6px}.lbl{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3A4245;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lbl span{font-weight:600;text-transform:none;letter-spacing:0;color:#5C6669}.fld.cmt{border-top:1px solid #DDE3E3;padding-top:12px;margin-top:4px}.ask{align-self:center;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:#5C6669;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}.ask:hover{color:#16191B}.other{display:flex;flex-direction:column;gap:8px;border-top:1px solid #DDE3E3;padding-top:12px}.other[hidden],.ask[hidden]{display:none}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
+.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.fld{display:flex;flex-direction:column;gap:6px}.lbl{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3A4245;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lbl span{font-weight:600;text-transform:none;letter-spacing:0;color:#5C6669}.fld.cmt{border-top:1px solid #DDE3E3;padding-top:12px;margin-top:4px}.ask{align-self:center;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:#5C6669;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}.ask:hover{color:#16191B}.other{display:flex;flex-direction:column;gap:8px;border-top:1px solid #DDE3E3;padding-top:12px}.other[hidden],.ask[hidden]{display:none}.how{background:#fff;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.5}.seen{white-space:pre-line;color:#3A4245}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
 </style></head><body><main>
 ${demo ? '<p class="demo">Δοκιμαστική σελίδα: τίποτα δεν αποθηκεύεται.</p>' : ''}<h1>Έγκριση ασκήσεων</h1>
 <p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση· ό,τι εγκρίνετε μένει όπως είναι.</p>
