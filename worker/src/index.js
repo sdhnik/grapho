@@ -4,7 +4,7 @@ import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
 import { DEMO, createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
-import { botName, createInvite, getTeacher, handleUpdate, hasBot, hookSecret, reviewMessage, tg } from './tg.js';
+import { botName, createInvite, getTeacher, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
 const ORIGIN = 'https://grapho.sdhnik.workers.dev';
@@ -214,6 +214,27 @@ export async function autoReview(env, ctx, force = false) {
   return fresh.length;
 }
 
+// Нагадування викладачці (рішення учня 23.12): у середу з 10:00, один раз, якщо завдання цього тижня ще без відповіді.
+// Перше — не раніше 30.12 (23.12 завдання щойно надіслані).
+export async function remindReview(env, ctx) {
+  if (!hasBot(env)) return 0;
+  const { paths, read, tasks, program, now } = ctx;
+  const nz = nicosia(now);
+  if (nz.dow !== 3 || nz.minutes < 10 * 60 || nz.minutes >= 22 * 60 || nz.date < '2026-12-30') return 0;
+  if (await env.KV.get(`tgremind:${nz.date}`)) return 0;
+  const teacher = await getTeacher(env);
+  if (!teacher) return 0;
+  const sun = new Date(`${nz.date}T12:00:00Z`);
+  sun.setUTCDate(sun.getUTCDate() + 4);
+  const weekEnd = sun.toISOString().slice(0, 10);
+  const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.date && t.date <= weekEnd);
+  await env.KV.put(`tgremind:${nz.date}`, '1', { expirationTtl: 8 * 86400 });
+  if (!pending.length) return 0;
+  const { key } = await createReview(env.KV, pending.map((t) => t.id));
+  await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: reminderMessage(pending, `${ORIGIN}/r/${key}`), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+  return pending.length;
+}
+
 async function dataCtx(env, now = new Date()) {
   const tree = await gh(env, '/git/trees/main?recursive=1');
   const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
@@ -237,6 +258,7 @@ export async function tick(env, now = new Date()) {
   const fbIds = paths.filter((p) => /^feedback\/[^/]+\.json$/.test(p)).map((p) => p.slice(9, -5));
   await env.KV.put('seen-feedback', JSON.stringify(fbIds));
   await autoReview(env, ctx).catch((e) => console.warn('autoReview', e.message));
+  await remindReview(env, ctx).catch((e) => console.warn('remindReview', e.message));
   return notices.length;
 }
 

@@ -82,3 +82,9 @@ export function reviewMessage(items, url, resent) {
   const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
   return `<b>${resent ? 'Ασκήσεις για έγκριση' : 'Νέες ασκήσεις για έγκριση'}</b>\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, η άσκηση θα ανοίξει στον μαθητή την ημέρα της χωρίς έγκριση.`;
 }
+
+// Ввічливе нагадування в середу: лише завдання, на які ще немає відповіді.
+export function reminderMessage(items, url) {
+  const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}`);
+  return `<b>Μια μικρή υπενθύμιση</b>\nΑυτές οι ασκήσεις της εβδομάδας περιμένουν ακόμα την έγκρισή σας:\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, δεν πειράζει: η άσκηση θα ανοίξει στον μαθητή την ημέρα της. Ευχαριστώ πολύ!`;
+}
