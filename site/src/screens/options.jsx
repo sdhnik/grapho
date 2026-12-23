@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { fmtDay, fmtTime, nDays } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
@@ -6,7 +6,7 @@ import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushReady, syncPush, testPush } from '../push.js';
+import { pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
@@ -305,6 +305,7 @@ export function Options() {
           </div>
           <div class="opt-col">
             <About />
+            <TeacherBot />
             <Sync />
           </div>
         </div>
@@ -313,3 +314,52 @@ export function Options() {
     </>
   );
 }
+
+// ---- Викладач у Telegram: завдання на погодження надсилаються автоматично ----
+function TeacherBot() {
+  const [st, setSt] = useState(null);
+  const [invite, setInvite] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const load = () => tgStatus().then(setSt).catch(() => setSt({ error: true }));
+  useEffect(() => { if (getGh().token) load(); }, []);
+  if (!getGh().token || !st) return null;
+  const run = async (fn, ok) => {
+    setBusy(true); setMsg(null);
+    try { await fn(); if (ok) setMsg(ok); await load(); } catch { setMsg('Не вдалося. Перевір інтернет і спробуй ще раз.'); } finally { setBusy(false); }
+  };
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ title: 'Γράφω', text: 'Ασκήσεις για έγκριση στο Telegram', url: invite.url }); return; } catch {} }
+    await navigator.clipboard?.writeText(invite.url); setMsg('Посилання скопійовано.');
+  };
+  return (
+    <Section title="Викладач у Telegram">
+      {st.error ? (
+        <p class="ofoot">Сервер Γράφω зараз недоступний.</p>
+      ) : !st.bot ? (
+        <p class="ofoot">Бот ще не підключено: потрібен секрет TELEGRAM_BOT_TOKEN у репозиторії grapho.</p>
+      ) : st.teacher ? (
+        <>
+          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} />
+          <div class="orow-edit half">
+            <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
+            <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
+          </div>
+        </>
+      ) : invite ? (
+        <>
+          <p class="ofoot" style={{ marginTop: 0 }}>Надішли це посилання викладачу один раз. Коли викладач натисне «Start», нові завдання приходитимуть автоматично. Посилання діє 7 днів і спрацює лише один раз.</p>
+          <div class="rv-link"><input readOnly value={invite.url} onFocus={(e) => e.target.select()} /><button class="btn" onClick={share}>{navigator.share ? 'Надіслати' : 'Копіювати'}</button></div>
+          <button class="btn outline" disabled={busy} onClick={load} style={{ marginTop: '10px' }}>Перевірити підключення</button>
+        </>
+      ) : (
+        <>
+          <p class="ofoot" style={{ marginTop: 0 }}>Бот @{st.username} надсилатиме викладачу нові завдання на погодження без тебе.</p>
+          <button class="btn" disabled={busy} onClick={() => run(async () => setInvite(await tgInvite()))}>Запросити викладача</button>
+        </>
+      )}
+      {msg && <p class="ofoot" role="status">{msg}</p>}
+    </Section>
+  );
+}
+const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };

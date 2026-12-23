@@ -9,6 +9,7 @@ import { statusCtx } from '../ctx.js';
 import { blankHref, canPrint, isLocked, opensText, reviewPending, sentAt, taskState } from '../status.js';
 import { feedbackFor, program, readingTasks, reviewFor, teacherFor } from '../data.js';
 import { needsReview } from '../status.js';
+const unapproved = (t) => needsReview(t) && reviewFor(t.id)?.status !== 'approved';
 import { reviewLink } from '../push.js';
 import { useState } from 'preact/hooks';
 import { local, setLocal } from '../hooks.js';
@@ -46,7 +47,7 @@ function TaskCard({ t, main }) {
         <span class="c2">{KIND[t.kind] || 'від руки'}</span>
       </div>
       <h3>{taskTitle(t)}</h3>
-      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}</div>
+      <div class="ptask-sub">{main || isLocked(t) ? when(t) : t.optional ? 'додатково' : 'можна сьогодні додатково'}{t.words ? ` · ${nWords(t.words)}` : ''}{!isLocked(t) && unapproved(t) ? ' · ще не погоджено' : ''}</div>
       {isLocked(t) ? (
         canPrint(t) ? (
           <a class={`btn ${main ? '' : 'outline'}`} href={blankHref(t)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
@@ -205,6 +206,7 @@ function ReviewCard({ openTasks }) {
         <div style={{ flex: '1' }}>
           <b>{pending.length ? `На погодженні у викладача: ${pending.length}` : 'Усі найближчі завдання погоджено'}</b>
           <div class="rv-sub">{pending.length ? pending.map((t) => taskTitle(t)).join(' · ') : `${all.length} погоджено викладачем`}</div>
+          {pending.length > 0 && <div class="rv-sub">Якщо викладач не встигне, завдання відкриється у свій день з позначкою «ще не погоджено».</div>}
           {changes.length > 0 && <div class="rv-sub rv-ch">Викладач просить змінити: {changes.map((t) => taskTitle(t)).join(', ')}. Нова версія буде після перевірки.</div>}
         </div>
       </div>

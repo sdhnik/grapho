@@ -111,3 +111,10 @@ fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json
 var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.createElement('span');th.appendChild(st)}st.className='st '+b.value;st.textContent=b.value==='approved'?'✓ Εγκρίθηκε':'Ζητήθηκαν αλλαγές'}).catch(function(){m.textContent='Σφάλμα. Δοκιμάστε ξανά.'})})});
 </script></body></html>`;
 }
+
+// Чи потребує завдання погодження (те саме правило, що в застосунку, status.js → needsReview).
+export function needsReview(t, tr) {
+  if (!tr?.from || !t) return false;
+  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic' || t.source === 'teacher') return false;
+  return (t.date || '9999-12-31') >= tr.from;
+}

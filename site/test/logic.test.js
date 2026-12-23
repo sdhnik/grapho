@@ -431,3 +431,25 @@ describe('погодження з викладачем', () => {
     st.setReviewSource({ review: () => null, program: () => null });
   });
 });
+
+describe('бот викладача', () => {
+  it('приймає лише /start з дійсного запрошення, решті каже, що бот приватний', async () => {
+    const { handleUpdate } = await import('../../worker/src/tg.js');
+    const kv = new Map([['tginvite:ABCDEFGH12', '1']]);
+    const KV = { get: async (k, t) => (kv.has(k) ? (t === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) };
+    const sent = [];
+    globalThis.fetch = async (url, o) => { sent.push(JSON.parse(o.body)); return { json: async () => ({ ok: true, result: {} }) }; };
+    const env = { KV, TELEGRAM_BOT_TOKEN: 'x' };
+    const msg = (id, text) => ({ message: { chat: { id, type: 'private' }, from: { first_name: 'Ελένη' }, text } });
+    await handleUpdate(env, msg(5, '/start WRONGCODE1'));
+    expect(kv.has('tg:teacher')).toBe(false);
+    expect(sent.at(-1).text).toBe('Αυτό το bot είναι ιδιωτικό.');
+    let connected = false;
+    await handleUpdate(env, msg(7, '/start ABCDEFGH12'), () => { connected = true; });
+    expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
+    expect(connected).toBe(true);
+    expect(kv.has('tginvite:ABCDEFGH12')).toBe(false);
+    await handleUpdate(env, msg(9, '/start ABCDEFGH12'));
+    expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
+  });
+});
