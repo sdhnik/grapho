@@ -220,12 +220,14 @@ export async function remindReview(env, ctx) {
   if (!hasBot(env)) return 0;
   const { paths, read, tasks, program, now } = ctx;
   const nz = nicosia(now);
-  if (nz.dow !== 3 || nz.minutes < 9 * 60 || nz.minutes >= 22 * 60 || nz.date < '2026-12-30') return 0;
+  // Разово 24.12: лист від викладача додано в чергу пізніше, викладачка його не бачила.
+  const once = ['2026-12-24'].includes(nz.date);
+  if ((!once && (nz.dow !== 3 || nz.date < '2026-12-30')) || nz.minutes < 9 * 60 || nz.minutes >= 22 * 60) return 0;
   if (await env.KV.get(`tgremind:${nz.date}`)) return 0;
   const teacher = await getTeacher(env);
   if (!teacher) return 0;
   const sun = new Date(`${nz.date}T12:00:00Z`);
-  sun.setUTCDate(sun.getUTCDate() + 4);
+  sun.setUTCDate(sun.getUTCDate() + ((7 - nz.dow) % 7));
   const weekEnd = sun.toISOString().slice(0, 10);
   const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.date && t.date <= weekEnd);
   await env.KV.put(`tgremind:${nz.date}`, '1', { expirationTtl: 8 * 86400 });
