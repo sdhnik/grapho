@@ -452,4 +452,16 @@ describe('бот викладача', () => {
     await handleUpdate(env, msg(9, '/start ABCDEFGH12'));
     expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
   });
+  it('тестове запрошення не змінює чат викладача', async () => {
+    const { handleUpdate } = await import('../../worker/src/tg.js');
+    const kv = new Map([['tginvite:TESTCODE12', 'test'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);
+    const KV = { get: async (k, t) => (kv.has(k) ? (t === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) };
+    globalThis.fetch = async () => ({ json: async () => ({ ok: true, result: {} }) });
+    let tested = null, connected = false;
+    await handleUpdate({ KV, TELEGRAM_BOT_TOKEN: 'x' }, { message: { chat: { id: 11, type: 'private' }, from: {}, text: '/start TESTCODE12' } }, () => { connected = true; }, (c) => { tested = c; });
+    expect(tested).toBe(11);
+    expect(connected).toBe(false);
+    expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
+    expect(kv.has('tginvite:TESTCODE12')).toBe(false);
+  });
 });

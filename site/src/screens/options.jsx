@@ -6,7 +6,7 @@ import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus } from '../push.js';
+import { pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
@@ -332,6 +332,9 @@ function TeacherBot() {
     if (navigator.share) { try { await navigator.share({ title: 'Γράφω', text: 'Ασκήσεις για έγκριση στο Telegram', url: invite.url }); return; } catch {} }
     await navigator.clipboard?.writeText(invite.url); setMsg('Посилання скопійовано.');
   };
+  // Перевірка на собі: одноразове тестове посилання, чат викладача не змінюється, справжні завдання не позначаються
+  const selfTest = () => run(async () => { const r = await tgTestInvite(); window.open(r.url, '_blank'); }, 'Відкрий бота й натисни «Start»: прийде те саме, що побачить викладач, але з тестовою сторінкою.');
+  const testBtn = <button class="btn outline" disabled={busy} onClick={selfTest} style={{ marginTop: '10px' }}>Перевірити бота на собі</button>;
   return (
     <Section title="Викладач у Telegram">
       {st.error ? (
@@ -345,6 +348,7 @@ function TeacherBot() {
             <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
           </div>
+          {testBtn}
         </>
       ) : invite ? (
         <>
@@ -356,6 +360,7 @@ function TeacherBot() {
         <>
           <p class="ofoot" style={{ marginTop: 0 }}>Бот @{st.username} надсилатиме викладачу нові завдання на погодження без тебе.</p>
           <button class="btn" disabled={busy} onClick={() => run(async () => setInvite(await tgInvite()))}>Запросити викладача</button>
+          {testBtn}
         </>
       )}
       {msg && <p class="ofoot" role="status">{msg}</p>}
