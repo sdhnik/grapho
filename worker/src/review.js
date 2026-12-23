@@ -57,16 +57,17 @@ function readingBody(t) {
   return `${t.instruction_el ? `<p class="instr">${esc(t.instruction_el)}</p>` : ''}${texts}${bank}${ends}<ol class="items">${items}</ol>`;
 }
 
-function taskBody(t) {
+function taskBody(t, saved) {
   if (t.reading) return readingBody(t);
   const f = editableField(t);
+  const val = saved?.edited?.[f] ?? t[f];
   const pts = t.points_el?.length ? `<ul class="pts">${t.points_el.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
   const items = t.items?.length ? `<ol class="items">${t.items.map((it) => `<li>${esc(Array.isArray(it) ? it.join(' / ') : it.prompt || it.words || it)}</li>`).join('')}</ol>` : '';
   const range = t.words_range ? `<p class="hint">${t.words_range[0]}–${t.words_range[1]} λέξεις</p>` : t.words ? `<p class="hint">${esc(t.words)} λέξεις</p>` : '';
-  return `${f ? `<textarea name="edited" rows="${Math.min(16, Math.max(4, Math.ceil(String(t[f]).length / 34) + 1))}" lang="el">${esc(t[f])}</textarea><p class="hint">Μπορείτε να διορθώσετε το κείμενο εδώ.</p>` : ''}${pts}${items}${range}`;
+  return `${f ? `<textarea name="edited" rows="${Math.min(16, Math.max(4, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea><p class="hint">${saved?.edited ? 'Το κείμενο έχει διορθωθεί από εσάς.' : 'Μπορείτε να διορθώσετε το κείμενο εδώ.'}</p>` : ''}${pts}${items}${range}`;
 }
 
-export function reviewPage({ key, review, tasks, saved }) {
+export function reviewPage({ key, review, tasks, saved, demo = false }) {
   const blocks = review.ids
     .map((id) => {
       const t = tasks[id];
@@ -76,7 +77,7 @@ export function reviewPage({ key, review, tasks, saved }) {
       const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκαν αλλαγές'}</span>` : '';
       return `<form class="task" data-id="${esc(id)}">
 <div class="th"><div><div class="k">${esc(kind)}</div><div class="d">${esc(dayEl(t.date))}${t.minutes ? ` · ${esc(t.minutes)}′` : ''}</div></div>${state}</div>
-${taskBody(t)}
+${taskBody(t, s)}
 <textarea name="comment" rows="2" placeholder="Σχόλιο (προαιρετικό)">${esc(s?.comment || '')}</textarea>
 <div class="btns"><button type="submit" name="status" value="approved" class="ok">Εγκρίνω</button><button type="submit" name="status" value="changes" class="ch">Θέλει αλλαγές</button></div>
 <p class="msg" aria-live="polite"></p>
@@ -98,9 +99,9 @@ textarea:focus{outline:none;border-color:#1BB5A5}.hint{font-size:13px;color:#5C6
 .ans{display:block;font-size:13px;color:#0B7A70}.opts{font-size:14px;color:#3A4245}.pts{margin:0;padding-left:20px}
 .btns{display:flex;gap:10px}.btns button{flex:1;height:46px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
 .ok{background:#1BB5A5;color:#fff}.ok:hover{background:#159A8C}.ch{background:#fff;color:#16191B;border:1.5px solid #D5DBDC!important}.ch:hover{background:#F7F9F9}
-.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
+.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
 </style></head><body><main>
-<h1>Έγκριση ασκήσεων</h1>
+${demo ? '<p class="demo">Δοκιμαστική σελίδα: τίποτα δεν αποθηκεύεται.</p>' : ''}<h1>Έγκριση ασκήσεων</h1>
 <p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση.</p>
 ${blocks || '<p>Δεν υπάρχουν ασκήσεις.</p>'}
 </main><script>
@@ -118,3 +119,22 @@ export function needsReview(t, tr) {
   if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic' || t.source === 'teacher') return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
+
+// Тестова сторінка /r/demo: вигадані завдання в різних станах, відповіді не зберігаються.
+export const DEMO = {
+  review: { ids: ['demo-1', 'demo-2', 'demo-3', 'demo-4', 'demo-5'] },
+  tasks: {
+    'demo-1': { id: 'demo-1', kind: 'copy', date: '2027-01-07', minutes: 15, words: 24, title_uk: 'Тест: переписати', source_text: 'Το πρωί πίνω καφέ στο μπαλκόνι. Μετά πηγαίνω με τα πόδια στη δουλειά, γιατί δεν είναι μακριά.' },
+    'demo-2': { id: 'demo-2', kind: 'accents', date: '2027-01-09', minutes: 15, words: 20, title_uk: 'Тест: наголоси', source_text: 'Το Σάββατο πήγαμε στη θάλασσα με τους φίλους μας. Φάγαμε ψάρι σε μια ταβέρνα.' },
+    'demo-3': { id: 'demo-3', kind: 'message', date: '2027-01-10', minutes: 20, words_range: [30, 50], title_uk: 'Тест: повідомлення', prompt_el: 'Η φίλη σας η Ελένη σας κάλεσε στο πάρτι της. Γράψτε της ένα μήνυμα.', points_el: ['Ευχαριστήστε την', 'Πείτε αν μπορείτε να έρθετε', 'Ρωτήστε τι να φέρετε'] },
+    'demo-4': { id: 'demo-4', kind: 'sentences', date: '2027-01-14', minutes: 20, title_uk: 'Тест: речення', source_text: 'εγώ / ξυπνάω / επτά\nη Μαρία / πίνει / καφές / κάθε πρωί\nεμείς / πηγαίνω / σινεμά / Σάββατο' },
+    'demo-5': { id: 'demo-5', reading: true, rtype: 'tf', date: '2027-01-16', minutes: 5, title_uk: 'Тест: читання', instruction_el: 'Διαβάστε το κείμενο και σημειώστε Σωστό (Σ) ή Λάθος (Λ). Το 0 είναι παράδειγμα.',
+      texts: [{ label: 'Βιβλιοθήκη · Ανακοίνωση', body: 'Η βιβλιοθήκη είναι ανοιχτή από Δευτέρα μέχρι Παρασκευή, 9:00–17:00. Το Σάββατο είναι ανοιχτή μόνο το πρωί.' }],
+      items: [{ example: true, q: 'Η βιβλιοθήκη είναι ανοιχτή την Τρίτη.', a: 'Σ' }, { q: 'Το Σάββατο η βιβλιοθήκη κλείνει στις 17:00.', a: 'Λ' }, { q: 'Την Κυριακή η βιβλιοθήκη είναι κλειστή.', a: 'Σ' }] },
+  },
+  saved: {
+    'demo-2': { status: 'approved', comment: '' },
+    'demo-3': { status: 'approved', comment: 'Άλλαξα λίγο την εκφώνηση.', edited: { prompt_el: 'Η φίλη σας η Ελένη σας κάλεσε στα γενέθλιά της το Σάββατο. Γράψτε της ένα μήνυμα.' } },
+    'demo-4': { status: 'changes', comment: 'Βάλτε πιο εύκολες λέξεις, χωρίς «σινεμά».' },
+  },
+};
