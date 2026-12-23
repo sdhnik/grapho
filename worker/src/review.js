@@ -5,6 +5,7 @@ import { newKey } from './teacher.js';
 
 const DAY = 86400;
 export const REVIEW_DAYS = 21;
+const countWords = (s) => (String(s || '').normalize('NFC').match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || []).length;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const DAYS_EL = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
 const dayEl = (iso) => {
@@ -65,7 +66,7 @@ function taskBody(t, saved) {
   const items = t.items?.length ? `<ol class="items">${t.items.map((it) => `<li>${esc(Array.isArray(it) ? it.join(' / ') : it.prompt || it.words || it)}</li>`).join('')}</ol>` : '';
   const meta = [t.words_range ? `${t.words_range[0]}–${t.words_range[1]} λέξεις` : t.words ? `${t.words} λέξεις` : ''].filter(Boolean).join('');
   const field = f
-    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${meta && !pts ? `<div class="hint">${esc(meta)}</div>` : ''}</div>`
+    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${!pts && t.words_range ? `<div class="hint">${esc(meta)}</div>` : !pts ? `<div class="hint wc">${countWords(val)} λέξεις</div>` : ''}</div>`
     : '';
   const ptsBlock = pts ? `<div class="fld"><div class="lbl">Σημεία που πρέπει να καλύψει</div>${pts}${meta ? `<div class="hint">${esc(meta)}</div>` : ''}</div>` : '';
   return `${field}${ptsBlock}${items}`;
@@ -109,7 +110,8 @@ ${demo ? '<p class="demo">Δοκιμαστική σελίδα: τίποτα δε
 <p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση.</p>
 ${blocks || '<p>Δεν υπάρχουν ασκήσεις.</p>'}
 </main><script>
-document.querySelectorAll('textarea[name=edited]').forEach(function(t){t.style.height=t.scrollHeight+4+'px'});
+document.querySelectorAll('textarea[name=edited]').forEach(function(t){t.style.height=t.scrollHeight+4+'px';var wc=t.parentNode.querySelector('.wc');if(!wc)return;
+t.addEventListener('input',function(){var m=t.value.normalize('NFC').match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)?/gu);wc.textContent=(m?m.length:0)+' λέξεις';t.style.height='auto';t.style.height=t.scrollHeight+4+'px'})});
 document.querySelectorAll('form.task').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter,m=f.querySelector('.msg');
 var body={id:f.dataset.id,status:b.value,comment:f.comment.value};if(f.edited)body.edited=f.edited.value;m.textContent='Αποθήκευση…';
 fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw 0;m.textContent=b.value==='approved'?'Εγκρίθηκε. Ευχαριστώ!':'Αποθηκεύτηκε. Θα ετοιμαστεί νέα εκδοχή.';
