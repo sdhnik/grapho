@@ -9,7 +9,7 @@ export const setReviewSource = (s) => { src = s; };
 export function needsReview(t) {
   const tr = src.program()?.teacher_review;
   if (!tr?.from || !t) return false;
-  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic' || t.source === 'teacher') return false;
+  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic') return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
 export const reviewOf = (t) => (t ? src.review(t.id) : null);
