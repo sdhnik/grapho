@@ -66,7 +66,7 @@ function taskBody(t, saved) {
   const items = t.items?.length ? `<ol class="items">${t.items.map((it) => `<li>${esc(Array.isArray(it) ? it.join(' / ') : it.prompt || it.words || it)}</li>`).join('')}</ol>` : '';
   const meta = [t.words_range ? `${t.words_range[0]}–${t.words_range[1]} λέξεις` : t.words ? `${t.words} λέξεις` : ''].filter(Boolean).join('');
   const field = f
-    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${!pts && t.words_range ? `<div class="hint">${esc(meta)}</div>` : !pts ? `<div class="hint wc">${countWords(val)} λέξεις</div>` : ''}</div>`
+    ? `<div class="fld"><div class="lbl">${f === 'prompt_el' ? 'Εκφώνηση' : 'Κείμενο της άσκησης'}<span>${saved?.edited ? 'διορθωμένο από εσάς' : 'μπορείτε να το διορθώσετε'}</span></div><textarea name="edited" data-orig="${esc(t[f])}" rows="${Math.min(16, Math.max(3, Math.ceil(String(val).length / 34) + 1))}" lang="el">${esc(val)}</textarea>${!pts && t.words_range ? `<div class="hint">${esc(meta)}</div>` : !pts ? `<div class="hint wc">${countWords(val)} λέξεις</div>` : ''}</div>`
     : '';
   const ptsBlock = pts ? `<div class="fld"><div class="lbl">Σημεία που πρέπει να καλύψει</div>${pts}${meta ? `<div class="hint">${esc(meta)}</div>` : ''}</div>` : '';
   return `${field}${ptsBlock}${items}`;
@@ -79,12 +79,14 @@ export function reviewPage({ key, review, tasks, saved, demo = false }) {
       if (!t) return '';
       const s = saved[id];
       const kind = t.reading ? `${KIND_EL.reading} · ${RTYPE_EL[t.rtype] || ''}` : KIND_EL[t.kind] || t.kind;
-      const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκαν αλλαγές'}</span>` : '';
+      const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκε άλλη άσκηση'}</span>` : '';
       return `<form class="task" data-id="${esc(id)}">
 <div class="th"><div><div class="k">${esc(kind)}</div><div class="d">${esc(dayEl(t.date))}${t.minutes ? ` · ${esc(t.minutes)}′` : ''}</div></div>${state}</div>
 ${taskBody(t, s)}
-<div class="fld cmt"><div class="lbl">Σχόλιο<span>προαιρετικό</span></div><textarea name="comment" rows="2" placeholder="Π.χ. τι να αλλάξει">${esc(s?.comment || '')}</textarea></div>
-<div class="btns"><button type="submit" name="status" value="approved" class="ok">Εγκρίνω</button><button type="submit" name="status" value="changes" class="ch">Θέλει αλλαγές</button></div>
+<div class="fld cmt"><div class="lbl">Σημείωση<span>προαιρετική, η άσκηση εγκρίνεται κανονικά</span></div><textarea name="comment" rows="2">${esc(s?.status === 'approved' ? s?.comment || '' : '')}</textarea></div>
+<div class="btns"><button type="submit" data-act="approve" class="ok">Εγκρίνω</button></div>
+<button type="button" class="ask">Ζητώ άλλη άσκηση</button>
+<div class="other" hidden><div class="lbl">Τι να αλλάξει;<span>υποχρεωτικό</span></div><textarea name="reason" rows="2" placeholder="Π.χ. πιο εύκολες λέξεις, άλλο θέμα">${esc(s?.status === 'changes' ? s?.comment || '' : '')}</textarea><div class="btns"><button type="submit" data-act="changes" class="ch">Αποστολή</button><button type="button" class="ch cancel">Άκυρο</button></div></div>
 <p class="msg" aria-live="polite"></p>
 </form>`;
     })
@@ -104,18 +106,29 @@ textarea:focus{outline:none;border-color:#1BB5A5}.hint{font-size:13px;color:#5C6
 .ans{display:block;font-size:13px;color:#0B7A70}.opts{font-size:14px;color:#3A4245}.pts{margin:0;padding-left:20px}
 .btns{display:flex;gap:10px}.btns button{flex:1;height:46px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
 .ok{background:#1BB5A5;color:#fff}.ok:hover{background:#159A8C}.ch{background:#fff;color:#16191B;border:1.5px solid #D5DBDC!important}.ch:hover{background:#F7F9F9}
-.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.fld{display:flex;flex-direction:column;gap:6px}.lbl{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3A4245;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lbl span{font-weight:600;text-transform:none;letter-spacing:0;color:#5C6669}.fld.cmt{border-top:1px solid #DDE3E3;padding-top:12px;margin-top:4px}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
+.demo{background:#FDF0D5;color:#8A5A00;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;margin:0 0 14px}.fld{display:flex;flex-direction:column;gap:6px}.lbl{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3A4245;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.lbl span{font-weight:600;text-transform:none;letter-spacing:0;color:#5C6669}.fld.cmt{border-top:1px solid #DDE3E3;padding-top:12px;margin-top:4px}.ask{align-self:center;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:#5C6669;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}.ask:hover{color:#16191B}.other{display:flex;flex-direction:column;gap:8px;border-top:1px solid #DDE3E3;padding-top:12px}.other[hidden],.ask[hidden]{display:none}.msg{margin:0;font-size:13px;font-weight:700;color:#0B7A70;min-height:1em}
 </style></head><body><main>
 ${demo ? '<p class="demo">Δοκιμαστική σελίδα: τίποτα δεν αποθηκεύεται.</p>' : ''}<h1>Έγκριση ασκήσεων</h1>
-<p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση.</p>
+<p class="sub">Επίπεδο A2. Η εφαρμογή θα δώσει στον μαθητή μόνο τις ασκήσεις που εγκρίνετε. Μπορείτε να διορθώσετε το κείμενο πριν την έγκριση· ό,τι εγκρίνετε μένει όπως είναι.</p>
 ${blocks || '<p>Δεν υπάρχουν ασκήσεις.</p>'}
 </main><script>
 document.querySelectorAll('textarea[name=edited]').forEach(function(t){t.style.height=t.scrollHeight+4+'px';var wc=t.parentNode.querySelector('.wc');if(!wc)return;
 t.addEventListener('input',function(){var m=t.value.normalize('NFC').match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)?/gu);wc.textContent=(m?m.length:0)+' λέξεις';t.style.height='auto';t.style.height=t.scrollHeight+4+'px'})});
-document.querySelectorAll('form.task').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter,m=f.querySelector('.msg');
-var body={id:f.dataset.id,status:b.value,comment:f.comment.value};if(f.edited)body.edited=f.edited.value;m.textContent='Αποθήκευση…';
-fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw 0;m.textContent=b.value==='approved'?'Εγκρίθηκε. Ευχαριστώ!':'Αποθηκεύτηκε. Θα ετοιμαστεί νέα εκδοχή.';
-var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.createElement('span');th.appendChild(st)}st.className='st '+b.value;st.textContent=b.value==='approved'?'✓ Εγκρίθηκε':'Ζητήθηκαν αλλαγές'}).catch(function(){m.textContent='Σφάλμα. Δοκιμάστε ξανά.'})})});
+document.querySelectorAll('form.task').forEach(function(f){
+var ok=f.querySelector('[data-act=approve]'),ask=f.querySelector('.ask'),other=f.querySelector('.other'),ed=f.edited,m=f.querySelector('.msg');
+function changed(){return ed&&ed.value.trim()!==ed.dataset.orig.trim()}
+function sync(){var c=changed();ok.textContent=c?'Εγκρίνω με τις διορθώσεις μου':'Εγκρίνω';ask.hidden=c;if(c)other.hidden=true}
+if(ed)ed.addEventListener('input',sync);sync();
+ask.addEventListener('click',function(){other.hidden=false;ask.hidden=true;f.reason.focus()});
+other.querySelector('.cancel').addEventListener('click',function(){other.hidden=true;sync()});
+f.addEventListener('submit',function(e){e.preventDefault();var act=e.submitter.dataset.act;
+if(act==='changes'&&!f.reason.value.trim()){m.textContent='Γράψτε τι να αλλάξει.';f.reason.focus();return}
+var body={id:f.dataset.id,status:act==='approve'?'approved':'changes',comment:act==='approve'?f.comment.value:f.reason.value};
+if(act==='approve'&&changed())body.edited=ed.value;m.textContent='Αποθήκευση…';
+fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw 0;
+m.textContent=body.status==='approved'?(body.edited?'Εγκρίθηκε με τις διορθώσεις σας. Ευχαριστώ!':'Εγκρίθηκε. Ευχαριστώ!'):'Στάλθηκε. Θα ετοιμαστεί άλλη άσκηση για έγκριση.';
+if(body.status==='changes')other.hidden=true;
+var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.createElement('span');th.appendChild(st)}st.className='st '+body.status;st.textContent=body.status==='approved'?'✓ Εγκρίθηκε':'Ζητήθηκε άλλη άσκηση'}).catch(function(){m.textContent='Σφάλμα. Δοκιμάστε ξανά.'})})});
 </script></body></html>`;
 }
 
