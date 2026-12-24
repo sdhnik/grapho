@@ -33,9 +33,12 @@ export async function botName(env) {
 
 export const getTeacher = (env) => env.KV.get('tg:teacher', 'json');
 
-export async function createInvite(env, test = false) {
+export const getStudent = (env) => env.KV.get('tg:student', 'json');
+// role: '1' — викладач, 'test' — перевірка учнем, 'student' — власний чат учня для дубля сповіщень
+export async function createInvite(env, test = false, role = null) {
   const code = newKey();
-  await env.KV.put(`tginvite:${code}`, test ? 'test' : '1', { expirationTtl: test ? DAY : 7 * DAY });
+  const kind = role || (test ? 'test' : '1');
+  await env.KV.put(`tginvite:${code}`, kind, { expirationTtl: kind === '1' ? 7 * DAY : DAY });
   return { url: `https://t.me/${await botName(env)}?start=${code}`, exp: new Date(Date.now() + 7 * DAY * 1000).toISOString() };
 }
 
@@ -47,6 +50,18 @@ export async function handleUpdate(env, upd, onConnected, onTest) {
   const teacher = await getTeacher(env);
   const code = text.startsWith('/start') ? text.split(/\s+/)[1] : null;
   const inv = code && /^[A-Za-z0-9]{8,32}$/.test(code) ? await env.KV.get(`tginvite:${code}`) : null;
+  if (inv === 'student') {
+    // Чат учня: сюди дублюються сповіщення, які не дійшли на телефон за 5 хв. Окремо від чату викладача.
+    await env.KV.delete(`tginvite:${code}`);
+    await env.KV.put('tg:student', JSON.stringify({ chat_id: m.chat.id, at: new Date().toISOString() }));
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Готово! Якщо сповіщення Γράφω не дійде на телефон за 5 хвилин, я продублюю його тут.' });
+    return;
+  }
+  const student = await getStudent(env);
+  if (student && student.chat_id === m.chat.id) {
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Тут з’являтимуться сповіщення Γράφω, які не дійшли на телефон.' });
+    return;
+  }
   if (inv === 'test') {
     // Перевірка учнем: показує, що прийде викладачці, з тестовою сторінкою; чат викладача не змінюється.
     await env.KV.delete(`tginvite:${code}`);

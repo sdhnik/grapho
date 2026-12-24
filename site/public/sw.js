@@ -1,6 +1,6 @@
 // Γράφω service worker: оболонка застосунку працює без мережі.
 // Дані з grapho-data (приватний репозиторій) кешує сам застосунок, сюди вони не потрапляють.
-const SHELL = 'grapho-shell-v3';
+const SHELL = 'grapho-shell-v4';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -68,7 +68,9 @@ self.addEventListener('push', (e) => {
   } catch {
     d = { body: e.data && e.data.text() };
   }
-  e.waitUntil(
+  // Підтвердження серверу: сповіщення дійшло, дубль у Telegram не потрібен
+  const ack = d.ack ? fetch('https://grapho.sdhnik.workers.dev/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.ack }) }).catch(() => {}) : null;
+  e.waitUntil(Promise.all([ack,
     self.registration.showNotification(d.title || 'Γράφω', {
       body: d.body || '',
       icon: './icons/icon-192.png',
@@ -76,7 +78,7 @@ self.addEventListener('push', (e) => {
       tag: d.tag || d.url || 'grapho',
       data: { url: d.url || '#/' },
     })
-  );
+  ]));
 });
 
 self.addEventListener('notificationclick', (e) => {

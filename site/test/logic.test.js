@@ -482,6 +482,15 @@ describe('бот викладача', () => {
     expect(tgm.reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'u').startsWith('📋')).toBe(true);
     expect(tgm.gradeMessage({ date: '2026-12-24', kind: 'copy' }, 'u', '2027-01-07T10:00:00Z').startsWith('📝')).toBe(true);
   });
+  it('запрошення учня зберігає його чат окремо від викладача', async () => {
+    const { handleUpdate } = await import('../../worker/src/tg.js');
+    const kv = new Map([['tginvite:STUDENT123', 'student'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);
+    const KV = { get: async (k, t) => (kv.has(k) ? (t === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) };
+    globalThis.fetch = async () => ({ json: async () => ({ ok: true, result: {} }) });
+    await handleUpdate({ KV, TELEGRAM_BOT_TOKEN: 'x' }, { message: { chat: { id: 21, type: 'private' }, from: {}, text: '/start STUDENT123' } });
+    expect(JSON.parse(kv.get('tg:student')).chat_id).toBe(21);
+    expect(JSON.parse(kv.get('tg:teacher')).chat_id).toBe(7);
+  });
   it('тестове запрошення не змінює чат викладача', async () => {
     const { handleUpdate } = await import('../../worker/src/tg.js');
     const kv = new Map([['tginvite:TESTCODE12', 'test'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);
