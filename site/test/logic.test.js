@@ -470,6 +470,12 @@ describe('бот викладача', () => {
     expect(m).toContain('Πέμ 31.12');
     expect(m).toContain('https://x/r/k');
   });
+  it('розшифровка без паперових переносів, звертання й підпис окремо', async () => {
+    const { flowText } = await import('../src/marks.js');
+    expect(flowText('Ξυπνάω στις επτά. Πίνω καφέ και\nτρώω ψωμί.')).toBe('Ξυπνάω στις επτά. Πίνω καφέ και τρώω ψωμί.');
+    expect(flowText('Αγαπητή Άννα,\nΕίμαι στη Λευκωσία με την\nοικογένειά μου.\nΦιλιά,\nΆλεξ')).toBe('Αγαπητή Άννα,\nΕίμαι στη Λευκωσία με την οικογένειά μου.\nΦιλιά,\nΆλεξ');
+    expect(flowText('α\n\nβ')).toBe('α\n\nβ');
+  });
   it('тестове запрошення не змінює чат викладача', async () => {
     const { handleUpdate } = await import('../../worker/src/tg.js');
     const kv = new Map([['tginvite:TESTCODE12', 'test'], ['tg:teacher', JSON.stringify({ chat_id: 7 })]]);

@@ -6,7 +6,7 @@ import { canClean, cleanId, feedbackFor, pagesOf, taskById, tasks, teacherFor } 
 import { statusCtx } from '../ctx.js';
 import { taskState } from '../status.js';
 import { DEVICE, blobImage } from '../gh.js';
-import { correctedText, groupKind, marks } from '../marks.js';
+import { correctedText, flowText, groupKind, marks } from '../marks.js';
 import { bare, countWords, sameAnswer } from '../greek.js';
 import { fixItems, stepCounts } from '../fixcheck.js';
 import { putOut } from '../outbox.js';
@@ -129,7 +129,7 @@ function SentenceList({ fb, items, sel, onPick }) {
 
 // Розшифровка: позначені слова відкривають картку, будь-яке інше — «Прочитано не так».
 function Transcript({ fb, items, sel, onPick, onWord }) {
-  const parts = marks(fb.transcript || '', fb.corrections || [], (fb.uncertain || []).map((u) => u.word));
+  const parts = marks(flowText(fb.transcript || ''), fb.corrections || [], (fb.uncertain || []).map((u) => u.word));
   const idx = (text) => items.findIndex((it) => bare(it.wrote || '') === bare(text));
   return (
     <div class="transcript tappable" lang="el">
@@ -445,7 +445,7 @@ export function Feedback({ id }) {
 // Слово з правкою: закреслено, як було, поруч правильно
 function FixedText({ fb }) {
   const corr = fb.corrections || [];
-  const parts = marks(fb.transcript || '', corr, []);
+  const parts = marks(flowText(fb.transcript || ''), corr, []);
   const fixFor = (text) => corr.find((c) => bare(c.wrote) === bare(text));
   return (
     <div class="transcript" lang="el">
@@ -590,7 +590,7 @@ function CleanFeedback({ id, task, fb }) {
   const [sel, setSel] = useState(0);
   const prev = x.prev != null ? (x.max ? `${fmtNum(x.prev)}/${x.max}` : `${x.prev}%`) : null;
   // підсвітка: нові речення, помилки, інші варіанти
-  const text = fb.transcript || '';
+  const text = flowText(fb.transcript || '');
   const segs = [];
   {
     const marksAt = [];
