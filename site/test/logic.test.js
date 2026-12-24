@@ -466,7 +466,7 @@ describe('бот викладача', () => {
   it('нагадування викладачці перелічує лише неперевірені', async () => {
     const { reminderMessage } = await import('../../worker/src/tg.js');
     const m = reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'https://x/r/k');
-    expect(m).toContain('υπενθύμιση');
+    expect(m).toContain('για έγκριση');
     expect(m).toContain('Πέμ 31.12');
     expect(m).toContain('https://x/r/k');
   });
