@@ -466,7 +466,7 @@ describe('бот викладача', () => {
   it('нагадування викладачці перелічує лише неперевірені', async () => {
     const { reminderMessage } = await import('../../worker/src/tg.js');
     const m = reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'https://x/r/k');
-    expect(m).toContain('για έγκριση');
+    expect(m).toContain('ΕΓΚΡΙΣΗ');
     expect(m).toContain('Πέμ 31.12');
     expect(m).toContain('https://x/r/k');
   });
@@ -475,6 +475,12 @@ describe('бот викладача', () => {
     expect(flowText('Ξυπνάω στις επτά. Πίνω καφέ και\nτρώω ψωμί.')).toBe('Ξυπνάω στις επτά. Πίνω καφέ και τρώω ψωμί.');
     expect(flowText('Αγαπητή Άννα,\nΕίμαι στη Λευκωσία με την\nοικογένειά μου.\nΦιλιά,\nΆλεξ')).toBe('Αγαπητή Άννα,\nΕίμαι στη Λευκωσία με την οικογένειά μου.\nΦιλιά,\nΆλεξ');
     expect(flowText('α\n\nβ')).toBe('α\n\nβ');
+  });
+  it('повідомлення на погодження й на оцінку відрізняються з першого рядка', async () => {
+    const tgm = await import('../../worker/src/tg.js');
+    expect(tgm.reviewMessage([{ date: '2026-12-31', kind: 'copy' }], 'u', false).startsWith('📋')).toBe(true);
+    expect(tgm.reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'u').startsWith('📋')).toBe(true);
+    expect(tgm.gradeMessage({ date: '2026-12-24', kind: 'copy' }, 'u', '2027-01-07T10:00:00Z').startsWith('📝')).toBe(true);
   });
   it('тестове запрошення не змінює чат викладача', async () => {
     const { handleUpdate } = await import('../../worker/src/tg.js');

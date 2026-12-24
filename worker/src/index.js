@@ -4,7 +4,7 @@ import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
 import { DEMO, createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
-import { botName, createInvite, getTeacher, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
+import { botName, createInvite, getTeacher, gradeMessage, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
 const ORIGIN = 'https://grapho.sdhnik.workers.dev';
@@ -335,7 +335,18 @@ export default {
       if (!b.id || !/^[\w.-]+$/.test(b.id)) return json(req, { error: 'bad' }, 400);
       if (b.revoke) await env.KV.delete(`share:${b.revoke}`);
       const s = await createShare(env.KV, b.id);
-      return json(req, { ...s, url: `${url.origin}/t/${s.key}` });
+      const link = `${url.origin}/t/${s.key}`;
+      let tgSent = null;
+      if (b.tg) {
+        const teacher = hasBot(env) ? await getTeacher(env) : null;
+        if (!teacher) tgSent = 'no-teacher';
+        else {
+          const task = await readFile(env, `tasks/${b.id}.json`).catch(() => null);
+          await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: gradeMessage(task || { id: b.id }, link, s.exp), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+          tgSent = 'sent';
+        }
+      }
+      return json(req, { ...s, url: link, tg: tgSent });
     }
     if (url.pathname === '/revoke' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);

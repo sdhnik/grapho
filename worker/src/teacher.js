@@ -88,9 +88,9 @@ textarea{width:100%;min-height:110px;border:1px solid #E6EAEA;border-radius:14px
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9}.lb.on{display:flex}.lb img{max-width:100%;max-height:100%}
 .lb button{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:#fff;font-size:20px}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}.wrap{padding:16px}h1{font-size:22px}}
-</style></head><body><div class="wrap">
+.kindb{display:inline-block;background:#E8EEFF;color:#2D4BB3;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;margin:0 0 8px}</style></head><body><div class="wrap">
 <div class="top"><span class="logo" aria-hidden="true"><i style="width:5px;height:5px;background:#6B7478"></i><i style="width:7px;height:7px;background:#C9D0D2"></i><i style="width:10px;height:10px;background:#1BB5A5"></i></span><span class="brand">Γράφω</span><span class="note">Ο σύνδεσμος δείχνει μόνο αυτό το κείμενο · λήγει ${ddmm(new Date(share.exp))}</span></div>
-<h1>Αξιολόγηση γραπτού · ${esc(sc.title)}</h1>
+<p class="kindb">📝 Βαθμολόγηση · το κείμενο έχει ήδη γραφτεί</p><h1>Αξιολόγηση γραπτού · ${esc(sc.title)}</h1>
 <p class="meta">${esc(meta)}</p>
 <div class="grid">
 <section><p class="lbl">Χειρόγραφο</p>${pages.map((pg, i) => `<a class="photo" href="#" data-i="${i}" data-v="${String(pg.sha).slice(0, 8)}"><img src="/t/${key}/p/${i + 1}?v=${String(pg.sha).slice(0, 8)}" alt="Σελίδα ${i + 1}" loading="lazy"></a>`).join('<div style="height:10px"></div>') || '<p class="hint">Δεν υπάρχει φωτογραφία.</p>'}

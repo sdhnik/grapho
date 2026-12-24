@@ -35,7 +35,7 @@ export async function syncPush() {
 export const testPush = (samples, delay = false) => call('/test', { device: DEVICE, samples, delay });
 
 // Посилання для викладача на один текст (14 днів). revoke — ключ попереднього, щоб його скасувати.
-export const shareText = (id, revoke) => call('/share', { id, revoke });
+export const shareText = (id, revoke, tg = false) => call('/share', { id, revoke, tg });
 export const revokeShare = (key) => call('/revoke', { key });
 
 // Посилання для викладача на погодження кількох завдань (21 день).
