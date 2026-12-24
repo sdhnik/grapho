@@ -59,12 +59,18 @@ async function subscribers(env) {
 async function broadcast(env, kind, data) {
   const keys = await vapidKeys(env.KV);
   let sent = 0;
+  const log = [];
   for (const s of await subscribers(env)) {
     if (s.prefs && s.prefs[kind] === false) continue;
     const st = await sendPush(s.sub, data, keys).catch(() => 0);
     if (st === 404 || st === 410) await env.KV.delete(s.key);
     else if (st >= 200 && st < 300) sent++;
+    log.push({ dev: s.key.slice(4, 12), st });
   }
+  // Журнал останніх сповіщень: коли сервер справді надіслав і що відповів сервіс сповіщень
+  const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-9);
+  hist.push({ at: new Date().toISOString(), title: data.title, log });
+  await env.KV.put('push:log', JSON.stringify(hist));
   return sent;
 }
 
@@ -293,6 +299,10 @@ export default {
       const b = await req.json();
       await env.KV.delete(`sub:${b.device}`);
       return json(req, { ok: true });
+    }
+    if (url.pathname === '/push/log') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      return json(req, { log: (await env.KV.get('push:log', 'json')) || [] });
     }
     if (url.pathname === '/test' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);

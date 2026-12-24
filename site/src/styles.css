@@ -1370,3 +1370,7 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
 
 .week-print { width: 100%; margin-bottom: 12px; }
 .bunap { font-size: 10px; font-weight: 600; color: #8A8F91; }
+
+.push-log { margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.push-log-h { font-weight: 800; margin-bottom: 4px; }
+.push-log-r { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
