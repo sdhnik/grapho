@@ -4,6 +4,7 @@ import { blobJson, getGh, readTree } from './gh.js';
 import { kvGet, kvSet } from './idb.js';
 import { correctedText } from './marks.js';
 import { setReviewSource } from './status.js';
+import { lockTime } from './schedule.js';
 
 const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
@@ -73,9 +74,14 @@ export const pagesOf = (id) =>
 // Завдання за порядком id (дата + номер); пілотні не показуємо.
 // Правки викладача з погодження (review/<id>.json → edited) замінюють текст завдання.
 export const reviewFor = (id) => fileData(`review/${id}.json`);
+// Правка, збережена вже після межі змін (пт 15:00 для вихідних, час письма для інших днів), не застосовується.
 const withReview = (t) => {
-  const e = t && reviewFor(t.id)?.edited;
-  return e ? { ...t, ...e, edited_by_teacher: true } : t;
+  const r = t && reviewFor(t.id);
+  const e = r?.edited;
+  if (!e) return t;
+  const lock = lockTime(t);
+  if (lock && r.saved_at && new Date(r.saved_at) > lock) return t;
+  return { ...t, ...e, edited_by_teacher: true, edited_at: r.saved_at || null };
 };
 export function tasks() {
   return Object.entries(snap.files)

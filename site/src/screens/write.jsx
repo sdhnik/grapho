@@ -9,6 +9,10 @@ import { DEVICE, BUILD, isPhone } from '../gh.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref as blankLink, canPrint, isLocked, opensText, reviewOf, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
+import { local } from '../hooks.js';
+
+// Бланк надруковано раніше, ніж викладач змінив завдання
+export const reprint = (t) => { const p = local('printed', {})[t.code || t.id]; return !!(t.edited_at && p && p < t.edited_at); };
 import { TypeSentences, TypeText, isTyped } from './type.jsx';
 
 // Текст, який учень бачить: для «постав наголоси» без наголосів
@@ -191,6 +195,13 @@ export function Write({ id, q }) {
             )}
           </div>
           <div class="write-panel">
+            {reprint(task) && (
+              <div class="reprint" role="status">
+                <Icon name="warn" size={18} />
+                <div><b>Викладач змінив завдання після друку</b><div>Надрукований бланк застарів: передрукуй його або пиши за текстом на екрані.</div></div>
+                <a class="btn sm" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={16} />Передрукувати</a>
+              </div>
+            )}
             <p class="panel-intro">{task.instructions_uk || HINT[task.kind] || ''}</p>
             <div class="steps">
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>

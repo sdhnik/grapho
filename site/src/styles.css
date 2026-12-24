@@ -1494,3 +1494,6 @@ a.orow.olink, a.orow.olink:visited { color: var(--ink); }
 .log-tag.unknown { background: #F2F4F4; color: #3E474B; }
 @media (max-width: 899px) { .log-flt { margin-left: -20px; padding-left: 20px; } }
 .osec > .orow-edit > .btn:only-child { flex: 1 1 100%; }
+.reprint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--amber-soft); color: var(--amber); border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
+.reprint > div { flex: 1; min-width: 180px; }
+.reprint b { display: block; font-size: 14px; font-weight: 800; }

@@ -1,5 +1,6 @@
 // Сервер Γράφω на Cloudflare: сповіщення на телефон (і далі — сторінка викладача).
 // Дані читає з приватного grapho-data токеном GRAPHO_DATA_TOKEN (секрет воркера).
+import { isWorkday, lockDay, workdayOnOrBefore } from './holidays.js';
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, newKey, page, scaleFor } from './teacher.js';
@@ -171,6 +172,9 @@ async function reviewRoute(req, env, url) {
     if (!review.ids.includes(b.id) || !['approved', 'changes'].includes(b.status)) return Response.json({ error: 'bad' }, { status: 400 });
     const t = await load(b.id);
     if (!t) return Response.json({ error: 'gone' }, { status: 404 });
+    // після години письма завдання вже використано як є (рішення учня 24.12)
+    const [program, profile] = await Promise.all([tryRead(env, 'program.json'), tryRead(env, 'state/profile.json')]);
+    if (taskStarted(t, new Date(), profile, program)) return Response.json({ error: 'started' }, { status: 409 });
     const f = editableField(t);
     const edited = f && typeof b.edited === 'string' && b.edited.trim() && b.edited.trim() !== String(t[f]).trim() ? { [f]: b.edited.trim().slice(0, 4000) } : null;
     // Правки викладача — це погодження з правками; «інше завдання» лише з поясненням і без правок.
@@ -183,11 +187,14 @@ async function reviewRoute(req, env, url) {
   }
   const tasks = {};
   const saved = {};
+  const started = {};
+  const [program, profile] = await Promise.all([tryRead(env, 'program.json'), tryRead(env, 'state/profile.json')]);
   for (const id of review.ids) {
     tasks[id] = await load(id);
     saved[id] = await tryRead(env, `review/${id}.json`);
+    started[id] = taskStarted(tasks[id], new Date(), profile, program);
   }
-  return new Response(reviewPage({ key, review, tasks, saved }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+  return new Response(reviewPage({ key, review, tasks, saved, started }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
 }
 
 async function readFile(env, path) {
@@ -195,8 +202,41 @@ async function readFile(env, path) {
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), (c) => c.charCodeAt(0))));
 }
 
+// Рішення учня 24.12: якщо до межі викладач не відповів, використовується наше завдання без змін, і після межі воно
+// вже не змінюється. Межа: для чт — час письма (11:00); для сб і нд — пт 15:00 (тоді учень друкує бланки на вихідні);
+// для інших днів — час письма з розкладу, а читання без години — кінець дня.
+const HOLIDAY = (iso) => !isWorkday(iso) && dowOf2(iso) >= 1 && dowOf2(iso) <= 5;
+const dowOf2 = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+const hhmm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
+const shift = (iso, d) => { const x = new Date(`${iso}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
+export const PRINT_AT = 15 * 60;
+// четвер тижня (пн–нд) дати: з нього учень друкує бланки тижня
+const thursdayIso = (iso) => shift(iso, 3 - ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+export function writingAt(t, profile, program) {
+  if (!t?.date || t.reading) return null;
+  const w = profile?.schedule?.writing || program?.writing_days || { 4: '11:00', 6: '15:00', 0: '15:00' };
+  const dow = new Date(`${t.date}T12:00:00Z`).getUTCDay();
+  const at = w[dow] ?? w[String(dow)];
+  return at ? hhmm(at) : null;
+}
+export function lockAt(t, profile, program) {
+  if (!t?.date) return null;
+  const l = lockDay(t.date);
+  if (l.weekend) return { date: l.date, minutes: PRINT_AT, weekend: true };
+  const at = writingAt(t, profile, program);
+  return { date: t.date, minutes: at ?? 24 * 60 };
+}
+// День нагадування викладачці: день межі, а якщо це вихідний — попередній робочий
+export const remindDay = (t, profile, program) => { const l = lockAt(t, profile, program); return l && workdayOnOrBefore(l.date); };
+export function taskStarted(t, now, profile, program) {
+  const l = lockAt(t, profile, program);
+  if (!l) return false;
+  const nz = nicosia(now);
+  return nz.date > l.date || (nz.date === l.date && nz.minutes >= l.minutes);
+}
+
 // Завдання, які чекають погодження викладача (найближчі, ще не виконані й не погоджені).
-async function pendingReview(env, paths, read, tasks, program, now) {
+async function pendingReview(env, paths, read, tasks, program, now, profile) {
   const tr = program?.teacher_review;
   if (!tr?.from) return [];
   const today = nicosia(now).date;
@@ -206,7 +246,7 @@ async function pendingReview(env, paths, read, tasks, program, now) {
   const done = (t) => (t.reading ? paths.some((p) => p.startsWith(`reading/results/${t.id}-`)) : paths.includes(`texts/${t.id}/text.json`));
   const out = [];
   for (const t of all) {
-    if (done(t)) continue;
+    if (done(t) || taskStarted(t, now, profile, program)) continue;
     const r = paths.includes(`review/${t.id}.json`) ? await read(`review/${t.id}.json`) : null;
     if (r?.status === 'approved' || r?.status === 'changes') continue;
     out.push({ ...t, resubmitted: r?.status === 'resubmitted', ver: r?.resubmitted_at || 'v1' });
@@ -234,8 +274,8 @@ async function teacherSend(env, chat, kind, items, text) {
 // Надіслати викладачу в Telegram нові завдання на погодження (одне посилання на всі, що чекають).
 // Перевірка учнем: те саме повідомлення, але з тестовою сторінкою /r/demo; нічого не позначає й не зберігає.
 async function testReview(env, ctx, chat) {
-  const { paths, read, tasks, program, now } = ctx;
-  const pending = await pendingReview(env, paths, read, tasks, program, now);
+  const { paths, read, tasks, program, now, profile } = ctx;
+  const pending = await pendingReview(env, paths, read, tasks, program, now, profile);
   const items = pending.length ? pending : [{ date: null, kind: 'copy', id: 'demo' }];
   await tg(env, 'sendMessage', { chat_id: chat, text: reviewMessage(items, `${ORIGIN}/r/demo`, false) + '\n\n(Δοκιμή: ο σύνδεσμος ανοίγει δοκιμαστική σελίδα.)', parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
 }
@@ -244,15 +284,18 @@ export async function autoReview(env, ctx, force = false) {
   if (!hasBot(env)) return 0;
   const teacher = await getTeacher(env);
   if (!teacher) return 0;
-  const { paths, read, tasks, program, now } = ctx;
+  const { paths, read, tasks, program, now, profile } = ctx;
   // Тижневий ритм (рішення учня 23.12): завдання тижня (пн–нд) ідуть викладачці одним повідомленням у понеділок
   // з 8:00; перероблені й пізно створені на поточний тиждень — одразу. Уночі (22–8) нічого не надсилаємо.
   const nz = nicosia(now);
-  if (!force && (nz.minutes < 8 * 60 || nz.minutes >= 22 * 60)) return 0;
+  if (!force && (nz.minutes < 8 * 60 || nz.minutes >= 22 * 60 || HOLIDAY(nz.date))) return 0;
   const sun = new Date(`${nz.date}T12:00:00Z`);
   sun.setUTCDate(sun.getUTCDate() + ((7 - nz.dow) % 7));
-  const weekEnd = sun.toISOString().slice(0, 10);
-  const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.resubmitted || !t.date || t.date <= weekEnd);
+  let weekEnd = sun.toISOString().slice(0, 10);
+  // понеділок наступного тижня — офіційний вихідний: завдання того тижня йдуть сьогодні, у попередній робочий день
+  const nextMon = shift(weekEnd, 1);
+  if (!isWorkday(nextMon) && workdayOnOrBefore(nextMon) === nz.date) weekEnd = shift(weekEnd, 7);
+  const pending = (await pendingReview(env, paths, read, tasks, program, now, profile)).filter((t) => t.resubmitted || !t.date || t.date <= weekEnd);
   const fresh = [];
   for (const t of pending) if (force || !(await env.KV.get(`rvsent:${t.id}:${t.ver}`))) fresh.push(t);
   if (!fresh.length) return 0;
@@ -263,27 +306,47 @@ export async function autoReview(env, ctx, force = false) {
   return fresh.length;
 }
 
-// Нагадування викладачці (рішення учня 23.12): у середу з 9:00, один раз, якщо завдання цього тижня ще без відповіді.
-// Перше — не раніше 30.12 (23.12 завдання щойно надіслані).
+// Нагадування викладачці (рішення учня 24.12, замість середи): у понеділок вона отримує завдання тижня, а якщо
+// завдання досі без відповіді — одне нагадування о 9:00 у день його межі: чт — про четвергове, пт — про суботнє й недільне.
 export async function remindReview(env, ctx) {
   if (!hasBot(env)) return 0;
-  const { paths, read, tasks, program, now } = ctx;
+  const { paths, read, tasks, program, now, profile } = ctx;
   const nz = nicosia(now);
-  // Разово 24.12: лист від викладача додано в чергу пізніше, викладачка його не бачила.
-  const once = ['2026-12-24'].includes(nz.date);
-  if ((!once && (nz.dow !== 3 || nz.date < '2026-12-30')) || nz.minutes < 9 * 60 || nz.minutes >= 22 * 60) return 0;
+  if (nz.minutes < 9 * 60 || nz.minutes >= 22 * 60 || !isWorkday(nz.date)) return 0;
   if (await env.KV.get(`tgremind:${nz.date}`)) return 0;
   const teacher = await getTeacher(env);
   if (!teacher) return 0;
-  const sun = new Date(`${nz.date}T12:00:00Z`);
-  sun.setUTCDate(sun.getUTCDate() + ((7 - nz.dow) % 7));
-  const weekEnd = sun.toISOString().slice(0, 10);
-  const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.date && t.date <= weekEnd);
-  await env.KV.put(`tgremind:${nz.date}`, pending.length ? 'sent' : 'none', { expirationTtl: 8 * 86400 });
+  const pending = (await pendingReview(env, paths, read, tasks, program, now, profile)).filter((t) => remindDay(t, profile, program) === nz.date && !taskStarted(t, now, profile, program));
   if (!pending.length) return 0;
+  await env.KV.put(`tgremind:${nz.date}`, 'sent', { expirationTtl: 8 * 86400 });
+  const first = pending.map((t) => lockAt(t, profile, program)).sort((a, b) => a.date.localeCompare(b.date) || a.minutes - b.minutes)[0];
+  const DAY_EL = ['την Κυριακή', 'τη Δευτέρα', 'την Τρίτη', 'την Τετάρτη', 'την Πέμπτη', 'την Παρασκευή', 'το Σάββατο'];
+  const hm = first.minutes < 24 * 60 ? `${Math.floor(first.minutes / 60)}:${String(first.minutes % 60).padStart(2, '0')}` : null;
+  const until = hm && (first.date === nz.date ? hm : `${DAY_EL[new Date(`${first.date}T12:00:00Z`).getUTCDay()]} ${hm}`);
   const { key } = await createReview(env.KV, pending.map((t) => t.id));
-  await teacherSend(env, teacher.chat_id, 'remind', pending, reminderMessage(pending, `${ORIGIN}/r/${key}`));
+  await teacherSend(env, teacher.chat_id, 'remind', pending, reminderMessage(pending, `${ORIGIN}/r/${key}`, until));
   return pending.length;
+}
+
+// Пт 15:00 (рішення учня 24.12): завдання вихідних більше не змінюються — сповіщення учню, що час друкувати бланки,
+// якщо хоч одне з них викладачка не погодила або відповіла вже з четверга (надрукований у чт бланк міг застаріти).
+export async function printNotice(env, ctx) {
+  const { paths, read, tasks, now } = ctx;
+  const nz = nicosia(now);
+  if (nz.minutes < PRINT_AT || nz.minutes >= PRINT_AT + 60) return 0;
+  if (await env.KV.get(`once:print:${nz.date}`)) return 0;
+  const hand = Object.values(tasks).filter((t) => t && t.date > nz.date && lockDay(t.date).weekend && lockDay(t.date).date === nz.date && !t.pilot && !t.sample && (t.mode || 'hand') !== 'keyboard' && !paths.includes(`texts/${t.id}/text.json`));
+  const thu = `${thursdayIso(hand[0]?.date || nz.date)}T00:00:00+02:00`;
+  const need = [];
+  for (const t of hand) {
+    const r = paths.includes(`review/${t.id}.json`) ? await read(`review/${t.id}.json`) : null;
+    if (r?.status !== 'approved' || (r.saved_at && r.saved_at >= new Date(thu).toISOString())) need.push(t);
+  }
+  await env.KV.put(`once:print:${nz.date}`, '1', { expirationTtl: 3 * 86400 });
+  if (!need.length) return 0;
+  const names = hand.sort((a, b) => a.date.localeCompare(b.date)).map((t) => t.title_uk || t.id).join(', ');
+  await broadcast(env, 'write', { title: 'Час друкувати бланки', body: `На вихідні: ${names}. Завдання вже не зміняться.`, url: '#/practice', tag: `print-${nz.date}` });
+  return need.length;
 }
 
 // Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
@@ -340,6 +403,7 @@ export async function tick(env, now = new Date()) {
   await env.KV.put('seen-feedback', JSON.stringify(fbIds));
   await autoReview(env, ctx).catch((e) => console.warn('autoReview', e.message));
   await remindReview(env, ctx).catch((e) => console.warn('remindReview', e.message));
+  await printNotice(env, ctx).catch((e) => console.warn('printNotice', e.message));
   return notices.length;
 }
 

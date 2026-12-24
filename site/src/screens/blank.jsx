@@ -1,5 +1,6 @@
 import { shown } from './write.jsx';
-import { useStore } from '../hooks.js';
+import { useEffect } from 'preact/hooks';
+import { local, setLocal, useStore } from '../hooks.js';
 import { taskById, tasks } from '../data.js';
 import { unapproved } from '../status.js';
 
@@ -45,6 +46,12 @@ export function BlankSheet({ code }) {
 
 export function Blank({ code, codes }) {
   const list = codes ? codes.split(',').filter(Boolean) : [code];
+  // коли надруковано: якщо викладач змінить завдання після друку, екран письма попросить передрукувати
+  useEffect(() => {
+    const mark = () => setLocal('printed', { ...local('printed', {}), ...Object.fromEntries(list.map((c) => [c, new Date().toISOString()])) });
+    addEventListener('beforeprint', mark);
+    return () => removeEventListener('beforeprint', mark);
+  }, [code, codes]);
   return (
     <div class="blank-wrap">
       <div class="print-bar">
