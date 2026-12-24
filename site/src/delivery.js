@@ -80,20 +80,22 @@ export function teacherItem(x) {
 
 export const ME_FILTERS = [['all', 'Усі'], ['ok', 'Дійшло'], ['via', 'Через Telegram'], ['fail', 'Не дійшло']];
 export const T_FILTERS = [['all', 'Усі'], ['ok', 'Дійшло'], ['fail', 'Помилка']];
-export const TAG = { ok: 'Дійшло', via: 'Через Telegram', fail: 'Не дійшло', wait: 'Чекаю' };
+export const TAG = { ok: 'Дійшло', via: 'Через Telegram', fail: 'Не дійшло', wait: 'Чекаю', unknown: 'Невідомо' };
 
 export const counts = (items) => {
-  const c = { all: items.length, ok: 0, via: 0, fail: 0, wait: 0 };
+  const c = { all: items.length, ok: 0, via: 0, fail: 0, wait: 0, unknown: 0 };
   for (const i of items) c[i.status]++;
   return c;
 };
 
 // Підсумок за 7 днів для темної картки
 export function summary(items, who, now = Date.now()) {
-  const week = items.filter((i) => now - new Date(i.at) < 7 * DAY_MS && i.status !== 'wait');
+  const week = items.filter((i) => now - new Date(i.at) < 7 * DAY_MS && i.status !== 'wait' && i.status !== 'unknown');
   const c = counts(week);
   const n = week.length;
-  if (!n) return { ok: true, big: who === 'me' ? 'За 7 днів сповіщень не було' : 'За 7 днів повідомлень не було', line: 'журнал ведеться з 24.12' };
+  const unk = items.filter((i) => now - new Date(i.at) < 7 * DAY_MS && i.status === 'unknown').length;
+  if (!n && unk) return { ok: null, big: 'Підтверджених записів немає', line: `за 7 днів · ${unk} без відповіді Telegram` };
+  if (!n) return { ok: null, big: who === 'me' ? 'За 7 днів сповіщень не було' : 'За 7 днів повідомлень не було', line: 'журнал ведеться з 24.12' };
   if (who === 'me') {
     if (c.ok === n) return { ok: true, big: 'Усе дійшло одразу', line: `за 7 днів · ${n} ${plural(n, 'сповіщення', 'сповіщення', 'сповіщень')}` };
     const line = ['за 7 днів', c.via && `${c.via} через Telegram`, c.fail && `${c.fail} не дійшло`].filter(Boolean).join(' · ');
@@ -128,10 +130,33 @@ export const nRecords = (n) => `${n} ${plural(n, 'запис', 'записи', '
 export function shortState(items, who, now = Date.now()) {
   const week = items.filter((i) => now - new Date(i.at) < 7 * DAY_MS);
   const bad = week.filter((i) => i.status === 'fail').length;
+  const unk = week.filter((i) => i.status === 'unknown').length;
   const last = [...items].sort((a, b) => new Date(b.at) - new Date(a.at))[0];
   return {
-    value: !week.length ? 'записів немає' : bad ? `${bad} не дійшло` : 'усе дійшло',
+    value: !week.length ? 'записів немає' : bad ? `${bad} не дійшло` : unk ? 'є невідомі' : 'усе дійшло',
+    unknown: !bad && unk > 0,
     bad: bad > 0,
     last: last ? `останнє: «${last.title}», ${new Date(last.at).toDateString() === new Date(now).toDateString() ? hm(last.at) : `${dm(last.at)} ${hm(last.at)}`}` : null,
+  };
+}
+
+// Нагадування 24.12 о 9:00 пішло до появи журналу: старий код ставив позначку «1» ще до відправки,
+// тож відповідь Telegram невідома. Показуємо це чесно, а не «дійшло».
+export function legacyRemind(remindToday, log, now = Date.now()) {
+  if (remindToday !== '1') return null;
+  const today = new Date(now).toDateString();
+  if ((log || []).some((x) => x.kind === 'remind' && new Date(x.at).toDateString() === today)) return null;
+  const d = new Date(now);
+  d.setHours(9, 0, 0, 0);
+  return {
+    key: 'remind-legacy',
+    at: d.toISOString(),
+    icon: 'clock',
+    title: 'Нагадування',
+    sub: '9:00 · до появи журналу',
+    status: 'unknown',
+    steps: [['ok', 'Бот почав надсилання', '9:00'], ['skip', 'Telegram', '—', 'відповідь не записана']],
+    meta: [['Чому', 'повідомлення пішло до появи журналу, тож чи прийняв його Telegram, невідомо']],
+    alert: null,
   };
 }
