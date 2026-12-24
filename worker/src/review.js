@@ -90,14 +90,20 @@ function taskBody(t, saved) {
   return `${howEl(t)}${seen}${field}${ptsBlock}${items}`;
 }
 
-export function reviewPage({ key, review, tasks, saved, demo = false }) {
+export function reviewPage({ key, review, tasks, saved, started = {}, demo = false }) {
   const blocks = review.ids
     .map((id) => {
       const t = tasks[id];
       if (!t) return '';
       const s = saved[id];
       const kind = t.reading ? `${KIND_EL.reading} · ${RTYPE_EL[t.rtype] || ''}` : KIND_EL[t.kind] || t.kind;
-      const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκε άλλη άσκηση'}</span>` : '';
+      const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκε άλλη άσκηση'}</span>` : started[id] ? '<span class="st used">Χρησιμοποιήθηκε</span>' : '';
+      // Η ώρα της άσκησης πέρασε: χρησιμοποιήθηκε όπως ήταν, δεν αλλάζει πια
+      if (started[id]) return `<div class="task" data-id="${esc(id)}">
+<div class="th"><div><div class="k">${esc(kind)}</div><div class="d">${esc(dayEl(t.date))}${t.minutes ? ` · ${esc(t.minutes)}′` : ''}</div></div>${state}</div>
+${taskBody(t, s)}
+<p class="hint">Η ώρα της άσκησης πέρασε, οπότε χρησιμοποιήθηκε όπως ήταν. Δεν χρειάζεται να κάνετε κάτι.</p>
+</div>`;
       return `<form class="task" data-id="${esc(id)}">
 <div class="th"><div><div class="k">${esc(kind)}</div><div class="d">${esc(dayEl(t.date))}${t.minutes ? ` · ${esc(t.minutes)}′` : ''}</div></div>${state}</div>
 ${taskBody(t, s)}
@@ -117,7 +123,7 @@ ${taskBody(t, s)}
 main{max-width:760px;margin:0 auto;padding:22px 16px 60px}h1{font-size:24px;margin:0 0 4px;line-height:1.2}.sub{color:#5C6669;margin:0 0 18px}
 .task{background:#F2F4F4;border-radius:22px;padding:16px;margin:0 0 16px;display:flex;flex-direction:column;gap:10px}
 .th{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.k{font-weight:800}.d{font-size:13px;color:#5C6669}
-.st{font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap}.st.approved{background:#D8F3EF;color:#0B7A70}.st.changes{background:#FDF0D5;color:#8A5A00}
+.st{font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap}.st.approved{background:#D8F3EF;color:#0B7A70}.st.changes{background:#FDF0D5;color:#8A5A00}.st.used{background:#E6EAEA;color:#3A4245}
 textarea{width:100%;border:1.5px solid #D5DBDC;border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.6;background:#fff;resize:vertical}
 textarea:focus{outline:none;border-color:#1BB5A5}.hint{font-size:13px;color:#5C6669;margin:0}.instr{margin:0;font-weight:600}
 .rtext{background:#fff;border-radius:14px;padding:10px 12px;line-height:1.6}.items{margin:0;padding-left:22px}.items li{margin:0 0 6px}.items li.ex{color:#5C6669}

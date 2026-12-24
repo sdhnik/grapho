@@ -463,12 +463,34 @@ describe('бот викладача', () => {
     const list = [{ id: 'a', date: '2026-12-24', kind: 'copy', source_text: 'x' }, sat, { id: 'n', date: '2026-12-31', kind: 'copy', source_text: 'x' }];
     expect(st.weekBlanks(list, new Date('2026-12-24T08:00:00')).map((t) => t.id)).toEqual(['a', 's']);
   });
-  it('нагадування викладачці перелічує лише неперевірені', async () => {
+  it('нагадування викладачці в день письма: лише сьогоднішнє, з годиною', async () => {
     const { reminderMessage } = await import('../../worker/src/tg.js');
-    const m = reminderMessage([{ date: '2026-12-31', kind: 'copy' }], 'https://x/r/k');
-    expect(m).toContain('ΕΓΚΡΙΣΗ');
-    expect(m).toContain('Πέμ 31.12');
+    const m = reminderMessage([{ date: '2026-12-26', kind: 'letter' }], 'https://x/r/k', '15:00');
+    expect(m).toContain('ΕΓΚΡΙΣΗ · άσκηση χωρίς απάντηση');
+    expect(m).toContain('μέχρι τις 15:00');
     expect(m).toContain('https://x/r/k');
+  });
+  it('після години письма завдання вже не змінюється', async () => {
+    const { taskStarted } = await import('../../worker/src/index.js');
+    const { lockAt, remindDay } = await import('../../worker/src/index.js');
+    const sat = { date: '2026-12-26' };
+    // вихідні: межа пт 15:00 (25.12 — разово робочий день), нагадування в пт
+    expect(taskStarted(sat, new Date('2026-12-25T12:59:00Z'))).toBe(false);
+    expect(taskStarted(sat, new Date('2026-12-25T13:00:00Z'))).toBe(true);
+    expect(remindDay(sat)).toBe('2026-12-25');
+    // пт 1.01.2027 офіційний вихідний: усе в чт 31.12
+    expect(lockAt({ date: '2027-01-02' }).date).toBe('2026-12-31');
+    expect(remindDay({ date: '2027-01-03' })).toBe('2026-12-31');
+    // чт 1.04.2027 вихідний: межа — час письма в сам день, нагадування в ср
+    expect(lockAt({ date: '2027-04-01' })).toEqual({ date: '2027-04-01', minutes: 660 });
+    expect(remindDay({ date: '2027-04-01' })).toBe('2027-03-31');
+    expect(taskStarted({ date: '2027-01-07', reading: true }, new Date('2027-01-07T13:00:00Z'))).toBe(false);
+    const a = await import('../../worker/src/holidays.js');
+    const b = await import('../src/holidays.js');
+    expect(b.HOLIDAYS).toEqual(a.HOLIDAYS);
+    expect(b.WORK_ANYWAY).toEqual(a.WORK_ANYWAY);
+    const { lockTime } = await import('../src/schedule.js');
+    expect(lockTime({ date: '2027-01-03' }).getDate()).toBe(31);
   });
   it('розшифровка без паперових переносів, звертання й підпис окремо', async () => {
     const { flowText } = await import('../src/marks.js');

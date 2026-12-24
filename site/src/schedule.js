@@ -1,3 +1,4 @@
+import { lockDay } from './holidays.js';
 // Розклад: дні письма й уроків, час наступної перевірки.
 // Перевірка Claude (час Кіпру): у дні письма щогодини о :05 з 8:05 до 21:05, в інші дні о 8:05 і 20:05.
 // Дні письма для перевірки зафіксовано в запланованих завданнях (чт, сб, нд), тому тут окрема константа.
@@ -67,4 +68,23 @@ export function weekOf(d) {
 export function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 12 ? 'Καλημέρα' : h < 18 ? 'Γεια σου' : 'Καλησπέρα';
+}
+
+// Межа змін завдання (рішення учня 24.12): після неї завдання вже не змінюється, навіть якщо викладач відповість пізніше.
+// Сб і нд — пт 15:00 або попередній робочий день (тоді друкуються бланки на вихідні); інші дні — час письма з розкладу; читання — кінець дня.
+export function lockTime(t, s = schedule()) {
+  if (!t?.date) return null;
+  const l = lockDay(t.date);
+  const d = new Date(`${l.date}T12:00:00`);
+  if (l.weekend) {
+    d.setHours(15, 0, 0, 0);
+    return d;
+  }
+  const dow = d.getDay();
+  const at = !t.reading && (s.writing[dow] ?? s.writing[String(dow)]);
+  if (at) {
+    const [h, m] = at.split(':').map(Number);
+    d.setHours(h, m || 0, 0, 0);
+  } else d.setHours(23, 59, 59, 0);
+  return d;
 }
