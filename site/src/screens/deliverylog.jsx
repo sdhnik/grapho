@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Icon } from '../icons.jsx';
 import { goBack } from '../hooks.js';
 import { pushLog, tgMe, tgMeLink, tgStatus } from '../push.js';
-import { ME_FILTERS, T_FILTERS, TAG, counts, groups, nRecords, pushItem, summary, teacherItem } from '../delivery.js';
+import { ME_FILTERS, T_FILTERS, TAG, counts, groups, legacyRemind, nRecords, pushItem, summary, teacherItem } from '../delivery.js';
 
 // Журнал доставки за макетами DeliveryLog (телефон: вкладки) і DeliveryLogDesktop (ПК: дві колонки).
 export function DeliveryLog({ q }) {
@@ -15,14 +15,14 @@ export function DeliveryLog({ q }) {
     const now = Date.now();
     tgMe().then((r) => setLinked(!!r.linked)).catch(() => {});
     pushLog().then((r) => setMe({ log: r.log || [], now })).catch(() => setMe({ error: true }));
-    tgStatus().then((r) => setT({ log: r.log || [], teacher: !!r.teacher })).catch(() => setT({ error: true }));
+    tgStatus().then((r) => setT({ log: r.log || [], teacher: !!r.teacher, remindToday: r.remindToday })).catch(() => setT({ error: true }));
     const mq = matchMedia('(min-width: 900px)');
     const on = () => setWide(mq.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
   const meItems = me?.log ? me.log.map((x) => pushItem(x, Date.now(), linked)) : null;
-  const tItems = t?.log ? t.log.map(teacherItem) : null;
+  const tItems = t?.log ? [...t.log.map(teacherItem), legacyRemind(t.remindToday, t.log)].filter(Boolean) : null;
   const pick = (k) => { setTab(k); history.replaceState(null, '', k === 't' ? '#/log?tab=t' : '#/log'); };
   return (
     <>
@@ -66,14 +66,14 @@ function Column({ who, title, sub, items, error }) {
   const shown = flt === 'all' ? items : items.filter((i) => i.status === flt);
   const g = groups(shown);
   // перший проблемний запис розгорнуто одразу, щоб було видно, де застрягло
-  const firstBad = shown.find((i) => i.status === 'fail' || i.status === 'via');
+  const firstBad = shown.find((i) => i.status === 'fail' || i.status === 'via' || i.status === 'unknown');
   const isOpen = (i) => (open === null ? firstBad && i.key === firstBad.key : open === i.key);
   const toggle = (i) => setOpen(isOpen(i) ? '' : i.key);
   return (
     <section class="log-col">
       {title && <ColHead title={title} sub={sub} />}
       <div class="log-sum">
-        <span class={`log-sum-ico ${s.ok ? 'ok' : 'warn'}`}><Icon name={s.ok ? 'check' : 'warn'} size={20} width={3} /></span>
+        <span class={`log-sum-ico ${s.ok === null ? 'none' : s.ok ? 'ok' : 'warn'}`}><Icon name={s.ok === null ? 'clock' : s.ok ? 'check' : 'warn'} size={20} width={s.ok === null ? 2.4 : 3} /></span>
         <div><div class="log-sum-big">{s.big}</div><div class="log-sum-line">{s.line}</div></div>
       </div>
       <div class="log-flt" role="group" aria-label="Фільтр за статусом">

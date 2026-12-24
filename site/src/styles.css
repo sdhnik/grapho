@@ -1489,3 +1489,8 @@ a.orow.olink:hover .orow-title { color: var(--accent-ink); }
 .log-tabs button, .log-row-head, .log-older, .log-alert button { border: 0; }
 .orow-edit.half > .btn { min-width: 0; padding-left: 10px; padding-right: 10px; }
 a.orow.olink, a.orow.olink:visited { color: var(--ink); }
+
+.log-sum-ico.none { background: #3E474B; }
+.log-tag.unknown { background: #F2F4F4; color: #3E474B; }
+@media (max-width: 899px) { .log-flt { margin-left: -20px; padding-left: 20px; } }
+.osec > .orow-edit > .btn:only-child { flex: 1 1 100%; }

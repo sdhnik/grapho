@@ -505,7 +505,7 @@ describe('бот викладача', () => {
   });
 });
 
-import { pushItem, teacherItem, summary, groups, shortState } from '../src/delivery.js';
+import { pushItem, teacherItem, summary, groups, shortState, legacyRemind } from '../src/delivery.js';
 describe('журнал доставки', () => {
   const now = new Date('2026-12-24T12:00:00').getTime();
   const at = (h, m = 0, d = 24) => new Date(`2026-12-${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString();
@@ -544,6 +544,11 @@ describe('журнал доставки', () => {
     expect(g.recent[0].today).toBe(true);
     expect(g.olderLabel).toBe('Грудень, раніше');
     expect(g.olderCount).toBe(1);
-    expect(shortState(items, 'me', now)).toEqual({ value: '1 не дійшло', bad: true, last: 'останнє: «Відгук готовий», 11:00' });
+    expect(shortState(items, 'me', now)).toEqual({ value: '1 не дійшло', bad: true, unknown: false, last: 'останнє: «Відгук готовий», 11:00' });
+    expect(summary([], 't', now).ok).toBe(null);
+    const lr = legacyRemind('1', [], now);
+    expect(lr.status).toBe('unknown');
+    expect(legacyRemind('sent', [], now)).toBe(null);
+    expect(shortState([lr], 't', now).value).toBe('є невідомі');
   });
 });

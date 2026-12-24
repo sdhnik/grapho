@@ -8,7 +8,7 @@ import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
 import { pushLog, pushReady, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
-import { pushItem, shortState, teacherItem } from '../delivery.js';
+import { legacyRemind, pushItem, shortState, teacherItem } from '../delivery.js';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
 const DAY = { 1: 'Понеділок', 2: 'Вівторок', 3: 'Середа', 4: 'Четвер', 5: 'Пʼятниця', 6: 'Субота', 0: 'Неділя' };
@@ -354,8 +354,8 @@ function TeacherBot() {
         <p class="ofoot">Бот ще не підключено: потрібен секрет TELEGRAM_BOT_TOKEN у репозиторії grapho.</p>
       ) : st.teacher ? (
         <>
-          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} />
-          <TeacherLogRow log={st.log} />
+          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={lastSent(st) ? `надіслано ${fmtShort(lastSent(st))}` : 'ще нічого не надсилали'} />
+          <TeacherLogRow log={st.log} remindToday={st.remindToday} />
           <div class="orow-edit half">
             <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
@@ -381,10 +381,13 @@ function TeacherBot() {
   );
 }
 // Рядок «Журнал доставки» викладачці → окремий екран (макет OptionsDesktop / OptionsScrolled)
-function TeacherLogRow({ log }) {
-  const st = shortState((log || []).map(teacherItem), 't');
-  return <Row title="Журнал доставки" sub="що бот надіслав викладачці" value={st.value} valueCls={st.bad ? 'bad' : 'good'} href="#/log?tab=t" />;
+function TeacherLogRow({ log, remindToday }) {
+  const items = [...(log || []).map(teacherItem), legacyRemind(remindToday, log)].filter(Boolean);
+  const st = shortState(items, 't');
+  return <Row title="Журнал доставки" sub="що бот надіслав викладачці" value={st.value} valueCls={st.bad ? 'bad' : st.unknown ? '' : 'good'} href="#/log?tab=t" />;
 }
+// останнє успішне повідомлення викладачці: погодження (tg:last) або будь-який запис журналу
+const lastSent = (st) => [st.last?.at, ...(st.log || []).filter((x) => x.ok).map((x) => x.at)].filter(Boolean).sort().pop();
 const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
 // Рядок «Журнал доставки» мені → окремий екран
