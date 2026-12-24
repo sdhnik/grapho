@@ -417,7 +417,7 @@ describe('погодження з викладачем', () => {
     const now = new Date('2026-12-26T12:00:00');
     const t = { id: 'a', date: '2026-12-26', kind: 'copy' };
     expect(st.isLocked(t, now)).toBe(true);
-    expect(st.canPrint(t)).toBe(false);
+    expect(st.canPrint(t, new Date('2026-12-23T12:00:00'))).toBe(false);
     expect(st.opensText(t)).toBe('Чекає погодження викладача');
     reviews.a = { status: 'changes', comment: 'x' };
     expect(st.opensText(t)).toBe('Викладач попросив змінити завдання');
