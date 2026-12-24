@@ -13,6 +13,7 @@ import { syncPush } from './push.js';
 import { Read, ReadResult } from './screens/read.jsx';
 import { Practice } from './screens/practice.jsx';
 import { Options } from './screens/options.jsx';
+import { DeliveryLog } from './screens/deliverylog.jsx';
 import { Blank } from './screens/blank.jsx';
 import { FirstRun, Connect } from './screens/firstrun.jsx';
 import { Progress } from './screens/progress.jsx';
@@ -29,7 +30,7 @@ const NAV = [
 
 function Nav({ hash }) {
   const top = '#/' + (hash.slice(2).split(/[/?]/)[0] || '');
-  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : h === '#/practice' ? ['#/practice', '#/read', '#/readres'].includes(top) : h === '#/cards' ? ['#/cards', '#/cardrun', '#/cardsdone'].includes(top) : top === h);
+  const active = (h) => (h === '#/' ? ['#/', '#/write', '#/sent', '#/feedback', '#/corrected'].includes(top) : h === '#/practice' ? ['#/practice', '#/read', '#/readres'].includes(top) : h === '#/cards' ? ['#/cards', '#/cardrun', '#/cardsdone'].includes(top) : h === '#/options' ? ['#/options', '#/log'].includes(top) : top === h);
   return (
     <nav class="nav" aria-label="Розділи">
       <div class="brand"><Logo size={36} /> Γράφω</div>
@@ -101,7 +102,8 @@ export function App() {
     case 'simw': screen = <SimWrite id={r.arg} />; break;
     case 'simr': screen = <SimRead id={r.arg} q={r.q} />; break;
     case 'simres': screen = <SimResult id={r.arg} />; break;
-    case 'options': screen = <Options />; break;
+    case 'options': screen = <Options q={r.q} />; break;
+    case 'log': screen = <DeliveryLog q={r.q} />; break;
     case 'progress': screen = <Progress />; break;
     case 'cards': screen = <Cards />; break;
     case 'cardrun': screen = <CardRun deck={r.arg || null} />; break;
@@ -109,7 +111,7 @@ export function App() {
     default: screen = <Home />;
   }
   // екрани завдання й відгуку на телефоні без нижнього меню, як на макетах
-  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres', 'cardrun', 'cardsdone', 'simw', 'simr'].includes(r.name);
+  const focus = ['write', 'sent', 'feedback', 'corrected', 'read', 'readres', 'cardrun', 'cardsdone', 'simw', 'simr', 'log'].includes(r.name);
   return (
     <div class={`shell${focus ? ' focus' : ''}`}>
       <Nav hash={hash} />

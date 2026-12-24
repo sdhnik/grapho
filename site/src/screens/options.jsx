@@ -8,6 +8,7 @@ import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
 import { pushLog, pushReady, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
+import { pushItem, shortState, teacherItem } from '../delivery.js';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
 const DAY = { 1: 'Понеділок', 2: 'Вівторок', 3: 'Середа', 4: 'Четвер', 5: 'Пʼятниця', 6: 'Субота', 0: 'Неділя' };
@@ -20,9 +21,9 @@ const longDate = (iso) => {
 const dmy = (iso) => iso.split('-').reverse().join('.');
 const daysTo = (iso) => Math.max(0, Math.ceil((new Date(`${iso}T09:00:00`) - new Date()) / 86400000));
 
-export function Section({ title, right, children }) {
+export function Section({ title, right, order, id, children }) {
   return (
-    <section class="osec">
+    <section class="osec" id={id} style={order ? { order } : undefined}>
       <div class="osec-head">
         <h2>{title}</h2>
         {right && <span class="osec-right">{right}</span>}
@@ -32,18 +33,18 @@ export function Section({ title, right, children }) {
   );
 }
 
-function Row({ title, sub, value, pill, onClick, open, last, lineAfter, children }) {
-  const Tag = onClick ? 'button' : 'div';
+function Row({ title, sub, value, valueCls, pill, onClick, href, open, last, lineAfter, children }) {
+  const Tag = href ? 'a' : onClick ? 'button' : 'div';
   return (
     <>
-      <Tag class={`orow${last && !open ? ' last' : ''}${open ? ' open' : ''}`} onClick={onClick} aria-expanded={onClick ? !!open : undefined}>
+      <Tag class={`orow${last && !open ? ' last' : ''}${open ? ' open' : ''}${href ? ' olink' : ''}`} href={href} onClick={onClick} aria-expanded={onClick && !href ? !!open : undefined}>
         <div class="orow-text">
           <div class="orow-title">{title}</div>
           {sub && <div class="orow-sub">{sub}</div>}
         </div>
         {pill && <span class="tpill">{pill}</span>}
-        {value && <span class="orow-value">{value}</span>}
-        {onClick && <span class={`chev${open ? ' open' : ''}`}><Icon name="chev" size={18} /></span>}
+        {value && <span class={`orow-value${valueCls ? ' ' + valueCls : ''}`}>{value}</span>}
+        {(onClick || href) && <span class={`chev${open && !href ? ' open' : ''}`}><Icon name="chev" size={18} /></span>}
       </Tag>
       {open && <div class={`orow-panel${last && !lineAfter ? ' last' : ''}`}>{children}</div>}
     </>
@@ -109,7 +110,7 @@ function Schedule() {
   };
   const free = [1, 2, 3, 4, 5, 6, 0].filter((d) => !(d in s.writing));
   return (
-    <Section title="Розклад письма" right="пн, ср, пт — уроки">
+    <Section title="Розклад письма" right="пн, ср, пт — уроки" order={1}>
       {days.map((d) => (
         <Row title={DAY[d]} sub={s.notes?.[d]} pill={s.writing[d]} open={open === d} onClick={() => setOpen(open === d ? null : d)}>
           <div class="orow-edit">
@@ -200,21 +201,20 @@ function Reminders() {
       </Banner>
     );
   return (
-    <Section title="Нагадування">
+    <Section title="Нагадування" order={2}>
       {banner}
-      {phone && perm === 'granted' && pushReady() && (
-        <div class="otest-wrap">
-          <button class="btn outline otest" onClick={test}><Icon name="bell" size={18} />Надіслати пробне сповіщення</button>
-          <button class="btn outline otest" onClick={testLater} style={{ marginTop: '8px' }}><Icon name="clock" size={18} />Пробне через 2 хвилини</button>
-          {msg && <p class="otest-msg" role="status">{msg}</p>}
-          <PushLog />
-          <MyTelegram />
-        </div>
-      )}
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="після перевірки й коли викладач поставить оцінку" on={r.feedback} onChange={(v) => set('feedback', v)} />
-      {msg && !(phone && perm === 'granted' && pushReady()) && <p class="ofoot">{msg}</p>}
+      {pushReady() && <MyTelegram />}
+      {pushReady() && <PushLogRow />}
+      {phone && perm === 'granted' && pushReady() && (
+        <div class="orow-edit half otest-pair">
+          <button class="btn outline" onClick={test}><Icon name="bell" size={18} />Пробне сповіщення</button>
+          <button class="btn outline" onClick={testLater}><Icon name="clock" size={18} />Пробне через 2 хв</button>
+        </div>
+      )}
+      {msg && <p class="ofoot" role="status">{msg}</p>}
       <p class="ofoot">{pushReady() ? 'Картки нагадають о 19:00, якщо сьогодні їх ще не пройдено.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>
   );
@@ -233,7 +233,7 @@ function About() {
     setLocal('cardsPerDay', v);
   };
   return (
-    <Section title="Про мене">
+    <Section title="Про мене" order={3}>
       <Row title="Граматичний рід" sub="для закінчень у листах" value={g ? 'налаштовано' : 'не вибрано'} open={open} onClick={() => setOpen(!open)}>
         <Gender compact onPick={() => setTimeout(() => setOpen(false), 300)} />
       </Row>
@@ -260,7 +260,6 @@ function Sync() {
   const qs = queueState();
   const gh = getGh();
   const left = tokenDaysLeft();
-  const [open, setOpen] = useState(false);
   const [qr, setQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const when = d.at ? `${fmtDay(d.at)} о ${fmtTime(d.at)}` : 'ще не було';
@@ -275,7 +274,7 @@ function Sync() {
     setBusy(false);
   }
   return (
-    <Section title="Синхронізація">
+    <Section title="Синхронізація" order={4}>
       {banner}
       <Row title="Тексти й фото" sub="приватний репозиторій GitHub" value="grapho-data" />
       <Row title="Перевірки" sub="у дні письма 8:05–21:05, в інші дні о 8:05 і 20:05" value="щогодини" />
@@ -283,17 +282,13 @@ function Sync() {
         title="Токен GitHub"
         sub={left !== null && left <= 14 ? (left > 0 ? `закінчується через ${left} дн.` : 'термін дії минув') : 'нагадаємо за 14 днів до кінця'}
         value={gh.expires ? `діє до ${dmy(gh.expires)}` : 'підключено'}
-        open={open}
-        onClick={() => setOpen(!open)}
         last
-        lineAfter
-      >
-        <div class="orow-edit half">
-          {!isPhone() && <button class="btn outline sm" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
-          <button class="btn outline sm" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
-        </div>
-        {qr && <PhoneQr onDone={() => setQr(false)} />}
-      </Row>
+      />
+      <div class={`orow-edit${isPhone() ? '' : ' half'}`}>
+        {!isPhone() && <button class="btn outline" onClick={() => setQr(!qr)}>{qr ? 'Сховати QR' : 'Підключити телефон'}</button>}
+        <button class="btn outline" onClick={() => { if (confirm('Забути токен на цьому пристрої?')) { forgetToken(); location.hash = '#/start'; } }}>Забути токен</button>
+      </div>
+      {qr && <PhoneQr onDone={() => setQr(false)} />}
       <button class="btn outline block sync-btn" onClick={sync} disabled={busy}>
         <Icon name="sync" size={18} />
         {busy ? 'Синхронізую…' : 'Синхронізувати зараз'}
@@ -302,24 +297,27 @@ function Sync() {
   );
 }
 
-export function Options() {
+export function Options({ q }) {
   useStore();
+  useEffect(() => {
+    if (q?.get('s') === 'teacher') setTimeout(() => document.getElementById('teacher')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400);
+  }, []);
   return (
     <>
       <header class="header page opt-head">
         <h1>Опції</h1>
-        <span class="opt-sub">Розклад, нагадування, синхронізація</span>
+        <span class="opt-sub">Розклад, нагадування, синхронізація, викладач</span>
       </header>
       <main class="main">
         <div class="opt-grid">
           <div class="opt-col">
             <Schedule />
-            <Reminders />
+            <About />
+            <Sync />
           </div>
           <div class="opt-col">
-            <About />
+            <Reminders />
             <TeacherBot />
-            <Sync />
           </div>
         </div>
         <p class="muted version">Версія {BUILD}</p>
@@ -347,22 +345,23 @@ function TeacherBot() {
   };
   // Перевірка на собі: одноразове тестове посилання, чат викладача не змінюється, справжні завдання не позначаються
   const selfTest = () => run(async () => { const r = await tgTestInvite(); window.open(r.url, '_blank'); }, 'Відкрий бота й натисни «Start»: прийде те саме, що побачить викладач, але з тестовою сторінкою.');
-  const testBtn = <button class="btn outline" disabled={busy} onClick={selfTest} style={{ marginTop: '10px' }}>Перевірити бота на собі</button>;
+  const testBtn = <button class="btn outline block otest-self" disabled={busy} onClick={selfTest}>Перевірити бота на собі</button>;
   return (
-    <Section title="Викладач у Telegram">
+    <Section title="Викладач у Telegram" order={5} id="teacher" right={st.username ? `@${st.username}` : null}>
       {st.error ? (
         <p class="ofoot">Сервер Γράφω зараз недоступний.</p>
       ) : !st.bot ? (
         <p class="ofoot">Бот ще не підключено: потрібен секрет TELEGRAM_BOT_TOKEN у репозиторії grapho.</p>
       ) : st.teacher ? (
         <>
-          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} last />
+          <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={st.last ? `надіслано ${fmtShort(st.last.at)}` : 'ще нічого не надсилали'} />
+          <TeacherLogRow log={st.log} />
           <div class="orow-edit half">
             <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
           </div>
           {testBtn}
-          <TeacherLog log={st.log} remindToday={st.remindToday} />
+          <p class="ofoot">Нові завдання бот надсилає сам: щопонеділка завдання тижня, у середу нагадування, якщо щось без відповіді.</p>
         </>
       ) : invite ? (
         <>
@@ -381,78 +380,44 @@ function TeacherBot() {
     </Section>
   );
 }
-// Журнал повідомлень викладачці: «Telegram прийняв» означає доставку боту Telegram, а не прочитання
-const TG_KIND = { review: '📋 Погодження', remind: '📋 Нагадування', grade: '📝 Оцінка' };
-const TASK_KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', tf: 'читання', choice: 'читання', match: 'читання', gaps: 'читання', sim: 'симуляція' };
-function TeacherLog({ log, remindToday }) {
-  const t = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const day = (iso) => (iso ? `${+iso.slice(8, 10)}.${iso.slice(5, 7)}` : '');
-  const items = (x) => (x.items || []).map((i) => [day(i.date), TASK_KIND[i.kind] || i.kind].filter(Boolean).join(' ')).join(', ');
-  const todayLogged = log?.some((x) => x.kind === 'remind' && new Date(x.at).toDateString() === new Date().toDateString());
-  return (
-    <div class="push-log tg-log">
-      <div class="push-log-h">Бот надіслав викладачу</div>
-      {log?.length ? log.slice(0, 6).map((x) => (
-        <div class="push-log-r tg-log-r">
-          <span><b>{TG_KIND[x.kind] || x.kind}</b>{items(x) ? ` · ${items(x)}` : ''}</span>
-          <span>{t(x.at)} · {x.ok ? 'Telegram прийняв' : `помилка: ${x.error || 'невідома'}`}</span>
-        </div>
-      )) : <p class="ofoot" style={{ margin: 0 }}>Журнал ведеться з 24.12, записів ще немає.</p>}
-      {!todayLogged && remindToday && <p class="ofoot" style={{ margin: '6px 0 0' }}>{remindToday === 'none' ? 'Сьогоднішнє нагадування не надсилали: усі завдання вже переглянуто.' : 'Сьогодні о 9:00 бот надіслав нагадування. Журналу тоді ще не було, тож відповідь Telegram не записана.'}</p>}
-      <p class="ofoot" style={{ margin: '6px 0 0' }}>Telegram не повідомляє, чи прочитано повідомлення.</p>
-    </div>
-  );
+// Рядок «Журнал доставки» викладачці → окремий екран (макет OptionsDesktop / OptionsScrolled)
+function TeacherLogRow({ log }) {
+  const st = shortState((log || []).map(teacherItem), 't');
+  return <Row title="Журнал доставки" sub="що бот надіслав викладачці" value={st.value} valueCls={st.bad ? 'bad' : 'good'} href="#/log?tab=t" />;
 }
 const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
-// Журнал сповіщень (як у викладача): сервер надіслав → телефон підтвердив → дубль у Telegram
-function PushLog() {
+// Рядок «Журнал доставки» мені → окремий екран
+function PushLogRow() {
   const [log, setLog] = useState(null);
   useEffect(() => { pushLog().then((r) => setLog(r.log || [])).catch(() => setLog([])); }, []);
-  if (!log?.length) return null;
-  const t = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const hm = (iso) => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const status = (x) => {
-    if (!x.log?.some((l) => l.st >= 200 && l.st < 300)) return 'сервіс сповіщень не прийняв';
-    const out = ['сервер надіслав'];
-    if (x.ackAt) out.push(`телефон отримав о ${hm(x.ackAt)}`);
-    else if (x.id && Date.now() - new Date(x.at) < 5 * 60e3) out.push('чекаю підтвердження телефону');
-    else if (x.id) out.push('телефон не підтвердив');
-    if (x.tgAt) out.push(x.tgOk ? `дубль у Telegram о ${hm(x.tgAt)}` : `дубль у Telegram не пішов: ${x.tgError || 'помилка'}`);
-    return out.join(' · ');
-  };
-  return (
-    <div class="push-log tg-log">
-      <div class="push-log-h">Сповіщення мені</div>
-      {log.slice(-6).reverse().map((x) => (
-        <div class="push-log-r tg-log-r">
-          <span><b>{x.title}</b>{x.test ? ' · пробне' : ''}</span>
-          <span>{t(x.at)} · {status(x)}</span>
-        </div>
-      ))}
-      <p class="ofoot" style={{ margin: '6px 0 0' }}>Підтвердження телефону записуються з 24.12.</p>
-    </div>
-  );
+  if (!log) return null;
+  const st = shortState(log.map((x) => pushItem(x)), 'me');
+  return <Row title="Журнал доставки" sub={st.last || 'що й коли надіслано на телефон'} value={st.value} valueCls={st.bad ? 'bad' : 'good'} href="#/log" />;
 }
 
 // Дубль у Telegram учня: якщо телефон не підтвердив сповіщення за 5 хв
 function MyTelegram() {
   const [st, setSt] = useState(null);
+  const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState(null);
   const load = () => tgMe().then(setSt).catch(() => setSt({ error: true }));
   useEffect(() => { load(); }, []);
   if (!st || st.error) return null;
   return (
-    <div class="push-log my-tg">
-      <div class="push-log-h">Дубль у Telegram</div>
-      <p class="ofoot" style={{ padding: '2px 0 8px' }}>{st.linked ? 'Підключено: якщо сповіщення не дійде на телефон за 5 хвилин, бот продублює його в Telegram.' : 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот @GraphoGreekBot продублює його вам у Telegram.'}</p>
-      {st.linked ? (
-        <button class="btn outline sm" onClick={async () => { await tgMeForget().catch(() => {}); load(); }}>Відключити</button>
-      ) : (
-        <button class="btn outline sm" onClick={async () => { try { const r = await tgMeLink(); window.open(r.url, '_blank'); setMsg('Натисніть «Start» у боті, потім поверніться сюди.'); } catch (e) { setMsg(e.message); } }}>Підключити мій Telegram</button>
-      )}
-      {!st.linked && <button class="btn outline sm" style={{ marginLeft: '8px' }} onClick={load}>Перевірити</button>}
+    <Row title="Дубль у Telegram" sub="якщо телефон не підтвердить сповіщення за 5 хв" value={st.linked ? 'підключено' : 'не підключено'} valueCls={st.linked ? 'good' : ''} open={open} onClick={() => setOpen(!open)}>
+      <p class="ofoot" style={{ marginTop: 0 }}>{st.linked ? 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот продублює його в Telegram.' : 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот @GraphoGreekBot продублює його вам у Telegram.'}</p>
+      <div class="orow-edit half">
+        {st.linked ? (
+          <button class="btn outline" onClick={async () => { await tgMeForget().catch(() => {}); load(); }}>Відключити</button>
+        ) : (
+          <>
+            <button class="btn outline" onClick={async () => { try { const r = await tgMeLink(); window.open(r.url, '_blank'); setMsg('Натисніть «Start» у боті, потім поверніться сюди.'); } catch (e) { setMsg(e.message); } }}>Підключити</button>
+            <button class="btn outline" onClick={load}>Перевірити</button>
+          </>
+        )}
+      </div>
       {msg && <p class="otest-msg" role="status">{msg}</p>}
-    </div>
+    </Row>
   );
 }
