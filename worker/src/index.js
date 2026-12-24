@@ -59,14 +59,30 @@ async function subscribers(env) {
 const APP = 'https://sdhnik.github.io/grapho/';
 // Дубль у Telegram учня, якщо телефон не підтвердить отримання за 5 хв (рішення учня 24.12)
 async function withAck(env, data) {
-  const student = hasBot(env) ? await getStudent(env) : null;
-  if (!student) return data;
+  // ack-номер є завжди (для журналу «телефон підтвердив»); у чергу дубля — лише якщо підключено Telegram учня
   const d = { ...data, ack: newKey() };
+  const student = hasBot(env) ? await getStudent(env) : null;
+  if (!student) return d;
   const pend = ((await env.KV.get('pend', 'json')) || []).filter((x) => Date.now() - x.t < 3600e3);
   pend.push({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url });
   await env.KV.put('pend', JSON.stringify(pend.slice(-20)));
   return d;
 }
+
+// Журнал сповіщень учня (рішення 24.12): надіслано сервером → телефон підтвердив → дубль у Telegram.
+async function pushLogAdd(env, entry) {
+  const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-19);
+  hist.push(entry);
+  await env.KV.put('push:log', JSON.stringify(hist));
+}
+async function pushLogPatch(env, id, patch) {
+  const hist = (await env.KV.get('push:log', 'json')) || [];
+  const e = hist.find((x) => x.id === id);
+  if (!e) return;
+  Object.assign(e, patch);
+  await env.KV.put('push:log', JSON.stringify(hist));
+}
+
 async function broadcast(env, kind, data) {
   const keys = await vapidKeys(env.KV);
   let sent = 0;
@@ -80,9 +96,7 @@ async function broadcast(env, kind, data) {
     log.push({ dev: s.key.slice(4, 12), st });
   }
   // Журнал останніх сповіщень: коли сервер справді надіслав і що відповів сервіс сповіщень
-  const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-9);
-  hist.push({ at: new Date().toISOString(), title: data.title, log });
-  await env.KV.put('push:log', JSON.stringify(hist));
+  await pushLogAdd(env, { id: data.ack, at: new Date().toISOString(), title: data.title, log });
   return sent;
 }
 
@@ -283,7 +297,8 @@ async function pendFallback(env) {
   if (!student) return;
   const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   for (const x of due) {
-    await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => {});
+    const err = await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
+    await pushLogPatch(env, x.id, err ? { tgAt: new Date().toISOString(), tgOk: false, tgError: err } : { tgAt: new Date().toISOString(), tgOk: true });
   }
 }
 
@@ -294,7 +309,11 @@ async function sendLater(env) {
   const s = await env.KV.get(`sub:${p.device}`, 'json');
   if (!s) return;
   const keys = await vapidKeys(env.KV);
-  for (const [i, x] of p.list.entries()) await sendPush(s.sub, await withAck(env, { ...x, tag: `later-${i}` }), keys);
+  for (const [i, x] of p.list.entries()) {
+    const d = await withAck(env, { ...x, tag: `later-${i}` });
+    const st = await sendPush(s.sub, d, keys).catch(() => 0);
+    await pushLogAdd(env, { id: d.ack, at: new Date().toISOString(), title: d.title, test: true, log: [{ dev: p.device.slice(0, 8), st }] });
+  }
 }
 
 async function dataCtx(env, now = new Date()) {
@@ -350,6 +369,7 @@ export default {
       if (!b.id || !/^[A-Za-z0-9]{8,32}$/.test(b.id)) return json(req, { ok: false }, 400);
       const pend = (await env.KV.get('pend', 'json')) || [];
       if (pend.some((x) => x.id === b.id)) await env.KV.put('pend', JSON.stringify(pend.filter((x) => x.id !== b.id)));
+      await pushLogPatch(env, b.id, { ackAt: new Date().toISOString() });
       return json(req, { ok: true });
     }
     if (url.pathname === '/tg/me') {
