@@ -279,6 +279,15 @@ function ShareSheet({ id, task, close }) {
   const exp = link ? new Date(link.exp) : null;
   const copy = async () => { try { await navigator.clipboard.writeText(link.url); setCopied(true); } catch {} };
   const send = async () => { try { await navigator.share({ title: 'Γράφω', text: 'Αξιολόγηση γραπτού', url: link.url }); } catch { copy(); } };
+  const [tgMsg, setTgMsg] = useState(null);
+  const sendTg = async () => {
+    setTgMsg('Надсилаю…');
+    try {
+      const r = await shareText(id, link?.key, true);
+      setLocal('shares', { ...local('shares', {}), [id]: r }); setLink(r);
+      setTgMsg(r.tg === 'sent' ? 'Надіслано викладачу в Telegram.' : 'Викладач ще не підключений у Telegram (Опції → «Викладач у Telegram»).');
+    } catch (e) { setTgMsg(e.message); }
+  };
   const revoke = async () => {
     try { await revokeShare(link.key); } catch {}
     const all = local('shares', {}); delete all[id]; setLocal('shares', all);
@@ -296,6 +305,8 @@ function ShareSheet({ id, task, close }) {
             <button class="btn dark sm" onClick={copy} disabled={!link}>{copied ? 'Скопійовано' : 'Копіювати'}</button>
           </div>
         )}
+        <button class="btn share-tg" onClick={sendTg} disabled={!link}><Icon name="send" size={18} />Надіслати викладачу в Telegram</button>
+        {tgMsg && <p class="otest-msg" role="status">{tgMsg}</p>}
         <ul class="share-facts">
           <li><Icon name="check" size={16} />Посилання відкриває лише цей текст, решта grapho-data недоступна.</li>
           <li><Icon name="check" size={16} />Діє 14 днів{exp ? `, до ${String(exp.getDate()).padStart(2, '0')}.${String(exp.getMonth() + 1).padStart(2, '0')}` : ''}. Сторінка грецькою.</li>
@@ -303,7 +314,7 @@ function ShareSheet({ id, task, close }) {
         </ul>
         <div class="row">
           <button class="btn outline" onClick={link ? revoke : close}>{link ? 'Скасувати доступ' : 'Закрити'}</button>
-          <button class="btn" onClick={send} disabled={!link}><Icon name="send" size={18} />Надіслати</button>
+          <button class="btn outline" onClick={send} disabled={!link}><Icon name="send" size={18} />Інакше</button>
         </div>
       </div>
     </div>

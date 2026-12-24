@@ -80,12 +80,20 @@ const KIND_EL = { copy: 'αντιγραφή', accents: 'τονισμός', sente
 
 export function reviewMessage(items, url, resent) {
   const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
-  return `<b>${resent ? 'Ασκήσεις για έγκριση' : 'Νέες ασκήσεις για έγκριση'}</b>\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, η άσκηση θα ανοίξει στον μαθητή την ημέρα της χωρίς έγκριση.`;
+  return `📋 <b>ΕΓΚΡΙΣΗ · ασκήσεις που δεν έχουν γίνει ακόμα</b>\n${resent ? 'Ασκήσεις για έγκριση' : 'Νέες ασκήσεις για έγκριση'}:\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, η άσκηση θα ανοίξει στον μαθητή την ημέρα της χωρίς έγκριση.`;
 }
 
 // Ввічливе нагадування в середу: лише завдання без відповіді. Нейтрально, без згадки учня (рішення учня 24.12).
 export function reminderMessage(items, url) {
   const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}`);
   const note = '<blockquote>Οι ασκήσεις σε αυτή τη σελίδα δεν έχουν γίνει ακόμα. Παρακαλούμε δείτε αν είναι κατάλληλες ή αν πρέπει να αλλάξει κάτι. Ευχαριστούμε πολύ!</blockquote>';
-  return `<b>Ασκήσεις της εβδομάδας για έγκριση</b>\n${lines.map(esc).join('\n')}\n\n${note}\n\n${esc(url)}\n\nΑν δεν προλάβετε, δεν πειράζει: η άσκηση θα ανοίξει την ημέρα της.`;
+  return `📋 <b>ΕΓΚΡΙΣΗ · ασκήσεις που δεν έχουν γίνει ακόμα</b>\nΑσκήσεις της εβδομάδας:\n${lines.map(esc).join('\n')}\n\n${note}\n\n${esc(url)}\n\nΑν δεν προλάβετε, δεν πειράζει: η άσκηση θα ανοίξει την ημέρα της.`;
+}
+
+// Βαθμολόγηση: γραπτό, που έχει ήδη γραφτεί (рішення учня 24.12: з першого погляду відрізнялося від погодження).
+export function gradeMessage(task, url, exp) {
+  const kind = KIND_EL[task?.kind] || task?.kind || 'γραπτό';
+  const e = exp ? new Date(exp) : null;
+  const until = e ? `${String(e.getUTCDate()).padStart(2, '0')}.${String(e.getUTCMonth() + 1).padStart(2, '0')}` : '';
+  return `📝 <b>ΒΑΘΜΟΛΟΓΗΣΗ · κείμενο που έχει ήδη γραφτεί</b>\n• ${esc(dd(task?.date))} · ${esc(kind)}\n\n<blockquote>Ο μαθητής έγραψε αυτό το κείμενο με το χέρι. Δείτε τη φωτογραφία και βάλτε βαθμό. Ευχαριστούμε πολύ!</blockquote>\n\n${esc(url)}${until ? `\n\nΟ σύνδεσμος ισχύει έως ${until}.` : ''}`;
 }
