@@ -200,6 +200,23 @@ async function pendingReview(env, paths, read, tasks, program, now) {
   return out.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 }
 
+// Журнал повідомлень викладачці (рішення учня 24.12): що й коли бот надіслав і чи прийняв Telegram.
+// Telegram не каже, чи повідомлення прочитано, тож журнал цього не обіцяє.
+async function teacherSend(env, chat, kind, items, text) {
+  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null })) };
+  try {
+    await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+    entry.ok = true;
+  } catch (e) {
+    entry.ok = false;
+    entry.error = String(e.message || e).slice(0, 200);
+  }
+  const log = (await env.KV.get('tg:log', 'json')) || [];
+  log.unshift(entry);
+  await env.KV.put('tg:log', JSON.stringify(log.slice(0, 20)));
+  if (!entry.ok) throw new Error(entry.error);
+}
+
 // Надіслати викладачу в Telegram нові завдання на погодження (одне посилання на всі, що чекають).
 // Перевірка учнем: те саме повідомлення, але з тестовою сторінкою /r/demo; нічого не позначає й не зберігає.
 async function testReview(env, ctx, chat) {
@@ -226,7 +243,7 @@ export async function autoReview(env, ctx, force = false) {
   for (const t of pending) if (force || !(await env.KV.get(`rvsent:${t.id}:${t.ver}`))) fresh.push(t);
   if (!fresh.length) return 0;
   const { key } = await createReview(env.KV, pending.map((t) => t.id));
-  await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: reviewMessage(pending, `${ORIGIN}/r/${key}`, fresh.length < pending.length), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+  await teacherSend(env, teacher.chat_id, 'review', pending, reviewMessage(pending, `${ORIGIN}/r/${key}`, fresh.length < pending.length));
   for (const t of fresh) await env.KV.put(`rvsent:${t.id}:${t.ver}`, '1', { expirationTtl: 60 * 86400 });
   await env.KV.put('tg:last', JSON.stringify({ at: now.toISOString(), ids: pending.map((t) => t.id) }));
   return fresh.length;
@@ -248,10 +265,10 @@ export async function remindReview(env, ctx) {
   sun.setUTCDate(sun.getUTCDate() + ((7 - nz.dow) % 7));
   const weekEnd = sun.toISOString().slice(0, 10);
   const pending = (await pendingReview(env, paths, read, tasks, program, now)).filter((t) => t.date && t.date <= weekEnd);
-  await env.KV.put(`tgremind:${nz.date}`, '1', { expirationTtl: 8 * 86400 });
+  await env.KV.put(`tgremind:${nz.date}`, pending.length ? 'sent' : 'none', { expirationTtl: 8 * 86400 });
   if (!pending.length) return 0;
   const { key } = await createReview(env.KV, pending.map((t) => t.id));
-  await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: reminderMessage(pending, `${ORIGIN}/r/${key}`), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+  await teacherSend(env, teacher.chat_id, 'remind', pending, reminderMessage(pending, `${ORIGIN}/r/${key}`));
   return pending.length;
 }
 
@@ -383,8 +400,7 @@ export default {
         if (!teacher) tgSent = 'no-teacher';
         else {
           const task = await readFile(env, `tasks/${b.id}.json`).catch(() => null);
-          await tg(env, 'sendMessage', { chat_id: teacher.chat_id, text: gradeMessage(task || { id: b.id }, link, s.exp), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
-          tgSent = 'sent';
+          tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task || { id: b.id }], gradeMessage(task || { id: b.id }, link, s.exp)).then(() => 'sent', () => 'error');
         }
       }
       return json(req, { ...s, url: link, tg: tgSent });
@@ -413,7 +429,7 @@ export default {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       if (!hasBot(env)) return json(req, { bot: false });
       const t = await getTeacher(env);
-      return json(req, { bot: true, username: await botName(env).catch(() => null), teacher: t ? { name: t.name, at: t.at } : null, last: await env.KV.get('tg:last', 'json') });
+      return json(req, { bot: true, username: await botName(env).catch(() => null), teacher: t ? { name: t.name, at: t.at } : null, last: await env.KV.get('tg:last', 'json'), log: (await env.KV.get('tg:log', 'json')) || [], remindToday: await env.KV.get(`tgremind:${nicosia(new Date()).date}`) });
     }
     if (url.pathname === '/tg/invite' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
