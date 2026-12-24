@@ -405,18 +405,32 @@ function TeacherLog({ log, remindToday }) {
 }
 const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
-// Коли сервер надіслав останні сповіщення: щоб відрізнити «не надіслано» від «телефон притримав»
+// Журнал сповіщень (як у викладача): сервер надіслав → телефон підтвердив → дубль у Telegram
 function PushLog() {
   const [log, setLog] = useState(null);
   useEffect(() => { pushLog().then((r) => setLog(r.log || [])).catch(() => setLog([])); }, []);
   if (!log?.length) return null;
   const t = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const hm = (iso) => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const status = (x) => {
+    if (!x.log?.some((l) => l.st >= 200 && l.st < 300)) return 'сервіс сповіщень не прийняв';
+    const out = ['сервер надіслав'];
+    if (x.ackAt) out.push(`телефон отримав о ${hm(x.ackAt)}`);
+    else if (x.id && Date.now() - new Date(x.at) < 5 * 60e3) out.push('чекаю підтвердження телефону');
+    else if (x.id) out.push('телефон не підтвердив');
+    if (x.tgAt) out.push(x.tgOk ? `дубль у Telegram о ${hm(x.tgAt)}` : `дубль у Telegram не пішов: ${x.tgError || 'помилка'}`);
+    return out.join(' · ');
+  };
   return (
-    <div class="push-log">
-      <div class="push-log-h">Сервер надіслав</div>
-      {log.slice(-3).reverse().map((x) => (
-        <div class="push-log-r"><span>{x.title}</span><span>{t(x.at)}{x.log?.some((l) => l.st >= 200 && l.st < 300) ? '' : ' · не доставлено'}</span></div>
+    <div class="push-log tg-log">
+      <div class="push-log-h">Сповіщення мені</div>
+      {log.slice(-6).reverse().map((x) => (
+        <div class="push-log-r tg-log-r">
+          <span><b>{x.title}</b>{x.test ? ' · пробне' : ''}</span>
+          <span>{t(x.at)} · {status(x)}</span>
+        </div>
       ))}
+      <p class="ofoot" style={{ margin: '6px 0 0' }}>Підтвердження телефону записуються з 24.12.</p>
     </div>
   );
 }
