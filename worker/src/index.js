@@ -62,7 +62,7 @@ async function withAck(env, data) {
   // ack-номер є завжди (для журналу «телефон підтвердив»); у чергу дубля — лише якщо підключено Telegram учня
   const d = { ...data, ack: newKey() };
   const student = hasBot(env) ? await getStudent(env) : null;
-  if (!student) return d;
+  if (!student) return { ...d, noTg: true };
   const pend = ((await env.KV.get('pend', 'json')) || []).filter((x) => Date.now() - x.t < 3600e3);
   pend.push({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url });
   await env.KV.put('pend', JSON.stringify(pend.slice(-20)));
@@ -71,7 +71,7 @@ async function withAck(env, data) {
 
 // Журнал сповіщень учня (рішення 24.12): надіслано сервером → телефон підтвердив → дубль у Telegram.
 async function pushLogAdd(env, entry) {
-  const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-19);
+  const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-59);
   hist.push(entry);
   await env.KV.put('push:log', JSON.stringify(hist));
 }
@@ -96,7 +96,7 @@ async function broadcast(env, kind, data) {
     log.push({ dev: s.key.slice(4, 12), st });
   }
   // Журнал останніх сповіщень: коли сервер справді надіслав і що відповів сервіс сповіщень
-  await pushLogAdd(env, { id: data.ack, at: new Date().toISOString(), title: data.title, log });
+  await pushLogAdd(env, { id: data.ack, at: new Date().toISOString(), title: data.title, body: data.body || null, tg: !data.noTg, log });
   return sent;
 }
 
@@ -217,7 +217,7 @@ async function pendingReview(env, paths, read, tasks, program, now) {
 // Журнал повідомлень викладачці (рішення учня 24.12): що й коли бот надіслав і чи прийняв Telegram.
 // Telegram не каже, чи повідомлення прочитано, тож журнал цього не обіцяє.
 async function teacherSend(env, chat, kind, items, text) {
-  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null })) };
+  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: t.title_uk || t.title || null })) };
   try {
     await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
     entry.ok = true;
@@ -227,7 +227,7 @@ async function teacherSend(env, chat, kind, items, text) {
   }
   const log = (await env.KV.get('tg:log', 'json')) || [];
   log.unshift(entry);
-  await env.KV.put('tg:log', JSON.stringify(log.slice(0, 20)));
+  await env.KV.put('tg:log', JSON.stringify(log.slice(0, 60)));
   if (!entry.ok) throw new Error(entry.error);
 }
 
@@ -312,7 +312,7 @@ async function sendLater(env) {
   for (const [i, x] of p.list.entries()) {
     const d = await withAck(env, { ...x, tag: `later-${i}` });
     const st = await sendPush(s.sub, d, keys).catch(() => 0);
-    await pushLogAdd(env, { id: d.ack, at: new Date().toISOString(), title: d.title, test: true, log: [{ dev: p.device.slice(0, 8), st }] });
+    await pushLogAdd(env, { id: d.ack, at: new Date().toISOString(), title: d.title, body: d.body || null, tg: !d.noTg, test: true, log: [{ dev: p.device.slice(0, 8), st }] });
   }
 }
 

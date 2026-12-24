@@ -1380,3 +1380,112 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
 .tg-log { margin-top: 14px; }
 .tg-log-r { flex-direction: column; align-items: flex-start; gap: 2px; }
 .tg-log-r span:last-child { color: var(--muted, #6B7478); font-size: 12px; }
+
+/* ---- Журнал доставки (макети DeliveryLog / DeliveryLogDesktop) ---- */
+.log-head { border-bottom: 1px solid var(--line); padding-bottom: 10px; gap: 12px; }
+.log-head .icon-btn { background: #F2F4F4; }
+.log-head .icon-btn:hover { background: #E6EAEA; }
+.log-head h1 { font-size: 22px; }
+.log-sub { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.log-main { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.log-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #F2F4F4; }
+.log-tabs button { flex: 1; height: 40px; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.log-tabs button:hover { color: var(--ink); }
+.log-tabs button[aria-current] { background: #fff; color: var(--ink); font-weight: 800; box-shadow: 0 1px 3px rgba(22,25,27,.12); }
+.log-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.log-colhead { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }
+.log-colhead h2 { font-size: 18px; font-weight: 800; }
+.log-colhead span { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.log-sum { display: flex; align-items: center; gap: 12px; background: #16191B; color: #fff; border-radius: 22px; padding: 14px 16px; }
+.log-sum-ico { width: 40px; height: 40px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #1BB5A5; color: #fff; }
+.log-sum-ico.warn { background: #E9A23B; }
+.log-sum-big { font-size: 16px; font-weight: 800; }
+.log-sum-line { font-size: 12px; font-weight: 600; color: #C9D0D2; margin-top: 2px; }
+.log-flt { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -20px; padding-right: 20px; }
+.log-flt::-webkit-scrollbar { display: none; }
+.log-flt button { height: 32px; flex: none; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; border: 1.5px solid #CBD2D3; }
+.log-flt button:hover { border-color: var(--ink); }
+.log-flt button span { font-weight: 700; color: var(--ink-3); }
+.log-flt button[aria-pressed="true"] { color: #fff; background: var(--ink); border-color: var(--ink); font-weight: 800; }
+.log-flt button[aria-pressed="true"] span { color: #C9D0D2; }
+.log-tl { position: relative; display: flex; flex-direction: column; gap: 10px; --rail: 44px; margin-left: -8px; }
+.log-rail { position: absolute; left: calc(var(--rail) - 5px); top: 20px; bottom: 18px; border-left: 2px dashed #D5DBDC; }
+.log-grp { position: relative; display: flex; gap: 8px; }
+.log-date { width: var(--rail); flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 50px; font-size: 12px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.log-date .on { font-weight: 800; color: var(--ink); }
+.log-dot { width: 10px; height: 10px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid #B7C0C2; background: #fff; }
+.log-dot.on { width: 12px; height: 12px; border: 0; background: #1BB5A5; box-shadow: 0 0 0 3px #D7F2EE; }
+.log-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.log-row { background: #F7F9F9; border: 1.5px solid transparent; border-radius: 16px; overflow: hidden; }
+.log-row.open { background: #fff; border-color: #CBD2D3; }
+.log-row-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; background: transparent; text-align: left; color: var(--ink); }
+.log-row-head > svg { color: #6F7A7E; flex: none; }
+.log-row.open .log-row-head > svg { color: var(--ink); }
+.log-row:not(.open) .log-row-head:hover { background: #EEF2F2; }
+.log-ticon { width: 34px; height: 34px; flex: none; border-radius: 10px; background: #F2F4F4; display: flex; align-items: center; justify-content: center; color: #3E474B; }
+.log-row:not(.open) .log-ticon { background: #fff; }
+.log-row-text { flex: 1; min-width: 0; }
+.log-row-title, .log-row-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-row-title { font-size: 14px; font-weight: 700; }
+.log-row.open .log-row-title { font-weight: 800; }
+.log-row-sub { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.log-tag { font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 8px; white-space: nowrap; flex: none; }
+.log-tag.ok { background: #D7F2EE; color: #0B4F48; }
+.log-tag.via { background: #FDEFD3; color: #6B4708; }
+.log-tag.fail { background: #FBE0DD; color: #7A1F17; }
+.log-tag.wait { background: #F2F4F4; color: #3E474B; }
+.log-det { border-top: 1px solid var(--line); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.log-steps { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.log-steps-line { position: absolute; left: 8px; top: 13px; bottom: 13px; width: 2px; background: var(--line); }
+.log-step { position: relative; display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.log-step-dot { width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: #1BB5A5; }
+.log-step.fail .log-step-dot { background: #C2392B; }
+.log-step.via .log-step-dot { background: #E9A23B; }
+.log-step.skip .log-step-dot { background: #fff; border: 2px dashed #B7C0C2; }
+.log-step-label { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
+.log-step-label span { font-weight: 600; }
+.log-step.fail .log-step-label { color: #7A1F17; }
+.log-step.skip .log-step-label { color: #6F7A7E; }
+.log-step-time { font-size: 13px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.log-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; }
+.log-meta span:first-child { color: var(--ink-3); }
+.log-meta span:last-child { color: var(--ink); font-size: 13px; font-weight: 700; }
+.log-alert { display: flex; flex-direction: column; gap: 10px; background: #FBE0DD; border-radius: 12px; padding: 10px 12px 12px; }
+.log-alert div { font-size: 13px; font-weight: 700; color: #7A1F17; }
+.log-alert button { height: 40px; border-radius: 999px; background: #E04E3F; color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.log-alert button:hover { background: #C93C2E; }
+.log-older { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; background: transparent; font-size: 14px; font-weight: 800; color: #0B7A70; text-align: left; border-radius: 12px; }
+.log-older:hover { background: #F2F4F4; }
+.log-older span { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.log-older svg { margin-left: auto; color: #6F7A7E; }
+.log-grp:has(.log-older) .log-date { height: 40px; }
+.log-note { font-size: 12px; font-weight: 600; color: var(--ink-3); text-align: center; padding: 2px 8px 8px; }
+@media (min-width: 900px) {
+  .log-head { border-bottom: 0; }
+  .log-head h1 { font-size: 28px; }
+  .log-sub { font-size: 14px; margin-top: 2px; }
+  .log-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .log-tl { --rail: 52px; }
+  .log-flt { margin-right: 0; padding-right: 0; flex-wrap: wrap; }
+  .log-meta { flex-direction: row; gap: 8px; }
+  .log-meta span:first-child { width: 72px; flex: none; }
+  .log-meta span:last-child { font-size: 12px; }
+  .log-alert { flex-direction: row; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; }
+  .log-alert div { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.4; }
+  .log-alert button { height: 36px; flex: none; padding: 0 16px; }
+}
+
+/* Опції: порядок блоків на телефоні як на макетах (Розклад, Нагадування, Про мене, Синхронізація, Викладач) */
+@media (max-width: 899px) { .opt-col { display: contents; } }
+.osec > .orow-edit { padding: 10px 0; }
+.osec > .orow.last + .orow-edit { margin-top: 0; }
+.orow-value.good { color: var(--accent-ink); }
+.orow-value.bad { color: #C2392B; }
+a.orow.olink { text-decoration: none; }
+a.orow.olink:hover .orow-title { color: var(--accent-ink); }
+.otest-pair .btn { gap: 8px; }
+@media (max-width: 899px) { .otest-pair.half > .btn { flex-basis: 100%; } }
+.otest-self { margin-bottom: 4px; }
+.log-tabs button, .log-row-head, .log-older, .log-alert button { border: 0; }
+.orow-edit.half > .btn { min-width: 0; padding-left: 10px; padding-right: 10px; }
+a.orow.olink, a.orow.olink:visited { color: var(--ink); }
