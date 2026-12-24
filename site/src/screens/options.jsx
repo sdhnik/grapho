@@ -6,7 +6,7 @@ import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
+import { pushLog, pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
@@ -207,6 +207,7 @@ function Reminders() {
           <button class="btn outline otest" onClick={test}><Icon name="bell" size={18} />Надіслати пробне сповіщення</button>
           <button class="btn outline otest" onClick={testLater} style={{ marginTop: '8px' }}><Icon name="clock" size={18} />Пробне через 2 хвилини</button>
           {msg && <p class="otest-msg" role="status">{msg}</p>}
+          <PushLog />
         </div>
       )}
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
@@ -379,3 +380,19 @@ function TeacherBot() {
   );
 }
 const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+// Коли сервер надіслав останні сповіщення: щоб відрізнити «не надіслано» від «телефон притримав»
+function PushLog() {
+  const [log, setLog] = useState(null);
+  useEffect(() => { pushLog().then((r) => setLog(r.log || [])).catch(() => setLog([])); }, []);
+  if (!log?.length) return null;
+  const t = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  return (
+    <div class="push-log">
+      <div class="push-log-h">Сервер надіслав</div>
+      {log.slice(-3).reverse().map((x) => (
+        <div class="push-log-r"><span>{x.title}</span><span>{t(x.at)}{x.log?.some((l) => l.st >= 200 && l.st < 300) ? '' : ' · не доставлено'}</span></div>
+      ))}
+    </div>
+  );
+}
