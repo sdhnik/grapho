@@ -44,6 +44,12 @@ export const reviewLink = (ids) => call('/review', { ids });
 // Telegram-бот для викладача: стан, одноразове запрошення, відключення, надіслати зараз.
 export const tgStatus = () => call('/tg/status');
 export const pushLog = () => call('/push/log');
+export const tgMe = () => call('/tg/me');
+export const tgMeLink = () => call('/tg/me', {});
+export async function tgMeForget() {
+  const r = await fetch(WORKER + '/tg/me', { method: 'DELETE', headers: { authorization: `Bearer ${getGh().token || ''}` } });
+  if (!r.ok) throw new Error(`Сервер: ${r.status}`);
+}
 export const tgInvite = () => call('/tg/invite', {});
 export const tgTestInvite = () => call('/tg/invite?test=1', {});
 export const tgForget = () => call('/tg/forget', {});

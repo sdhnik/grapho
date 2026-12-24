@@ -2,9 +2,9 @@
 // Дані читає з приватного grapho-data токеном GRAPHO_DATA_TOKEN (секрет воркера).
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
-import { createShare, getShare, gone, page, scaleFor } from './teacher.js';
+import { createShare, getShare, gone, newKey, page, scaleFor } from './teacher.js';
 import { DEMO, createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
-import { botName, createInvite, getTeacher, gradeMessage, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
+import { botName, createInvite, getStudent, getTeacher, gradeMessage, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
 const ORIGIN = 'https://grapho.sdhnik.workers.dev';
@@ -14,7 +14,7 @@ const ORIGINS = ['https://sdhnik.github.io', 'http://localhost:4173', 'http://lo
 
 const cors = (req) => {
   const o = req.headers.get('origin');
-  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', vary: 'origin' } : {};
+  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS', vary: 'origin' } : {};
 };
 const json = (req, data, status = 200) => Response.json(data, { status, headers: cors(req) });
 
@@ -56,10 +56,22 @@ async function subscribers(env) {
 }
 
 // Надіслати всім пристроям, у яких увімкнено цей тип сповіщень.
+const APP = 'https://sdhnik.github.io/grapho/';
+// Дубль у Telegram учня, якщо телефон не підтвердить отримання за 5 хв (рішення учня 24.12)
+async function withAck(env, data) {
+  const student = hasBot(env) ? await getStudent(env) : null;
+  if (!student) return data;
+  const d = { ...data, ack: newKey() };
+  const pend = ((await env.KV.get('pend', 'json')) || []).filter((x) => Date.now() - x.t < 3600e3);
+  pend.push({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url });
+  await env.KV.put('pend', JSON.stringify(pend.slice(-20)));
+  return d;
+}
 async function broadcast(env, kind, data) {
   const keys = await vapidKeys(env.KV);
   let sent = 0;
   const log = [];
+  data = await withAck(env, data);
   for (const s of await subscribers(env)) {
     if (s.prefs && s.prefs[kind] === false) continue;
     const st = await sendPush(s.sub, data, keys).catch(() => 0);
@@ -243,6 +255,21 @@ export async function remindReview(env, ctx) {
   return pending.length;
 }
 
+// Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
+async function pendFallback(env) {
+  const pend = await env.KV.get('pend', 'json');
+  if (!pend?.length) return;
+  const due = pend.filter((x) => Date.now() - x.t >= 5 * 60e3);
+  if (!due.length) return;
+  await env.KV.put('pend', JSON.stringify(pend.filter((x) => Date.now() - x.t < 5 * 60e3)));
+  const student = await getStudent(env);
+  if (!student) return;
+  const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  for (const x of due) {
+    await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => {});
+  }
+}
+
 async function sendLater(env) {
   const p = await env.KV.get('pushlater', 'json');
   if (!p || p.due > Date.now()) return;
@@ -250,7 +277,7 @@ async function sendLater(env) {
   const s = await env.KV.get(`sub:${p.device}`, 'json');
   if (!s) return;
   const keys = await vapidKeys(env.KV);
-  for (const [i, x] of p.list.entries()) await sendPush(s.sub, { ...x, tag: `later-${i}` }, keys);
+  for (const [i, x] of p.list.entries()) await sendPush(s.sub, await withAck(env, { ...x, tag: `later-${i}` }), keys);
 }
 
 async function dataCtx(env, now = new Date()) {
@@ -299,6 +326,20 @@ export default {
       const b = await req.json();
       await env.KV.delete(`sub:${b.device}`);
       return json(req, { ok: true });
+    }
+    if (url.pathname === '/ack' && req.method === 'POST') {
+      // Телефон підтверджує отримання (з service worker; id випадковий і живе до години)
+      const b = await req.json().catch(() => ({}));
+      if (!b.id || !/^[A-Za-z0-9]{8,32}$/.test(b.id)) return json(req, { ok: false }, 400);
+      const pend = (await env.KV.get('pend', 'json')) || [];
+      if (pend.some((x) => x.id === b.id)) await env.KV.put('pend', JSON.stringify(pend.filter((x) => x.id !== b.id)));
+      return json(req, { ok: true });
+    }
+    if (url.pathname === '/tg/me') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      if (req.method === 'DELETE') { await env.KV.delete('tg:student'); return json(req, { ok: true }); }
+      if (req.method === 'POST') return json(req, await createInvite(env, false, 'student'));
+      return json(req, { linked: !!(await getStudent(env)) });
     }
     if (url.pathname === '/push/log') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
@@ -395,6 +436,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sendLater(env));
+    ctx.waitUntil(pendFallback(env));
     const d = new Date(event.scheduledTime || Date.now());
     if (!env.GRAPHO_DATA_TOKEN || d.getUTCMinutes() % 15 || d.getUTCHours() < 6 || d.getUTCHours() > 20) return;
     ctx.waitUntil(tick(env));

@@ -6,7 +6,7 @@ import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushLog, pushReady, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
+import { pushLog, pushReady, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 
 // Опції за макетами Options / OptionsScrolled / OptionsDesktop.
@@ -208,6 +208,7 @@ function Reminders() {
           <button class="btn outline otest" onClick={testLater} style={{ marginTop: '8px' }}><Icon name="clock" size={18} />Пробне через 2 хвилини</button>
           {msg && <p class="otest-msg" role="status">{msg}</p>}
           <PushLog />
+          <MyTelegram />
         </div>
       )}
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
@@ -393,6 +394,28 @@ function PushLog() {
       {log.slice(-3).reverse().map((x) => (
         <div class="push-log-r"><span>{x.title}</span><span>{t(x.at)}{x.log?.some((l) => l.st >= 200 && l.st < 300) ? '' : ' · не доставлено'}</span></div>
       ))}
+    </div>
+  );
+}
+
+// Дубль у Telegram учня: якщо телефон не підтвердив сповіщення за 5 хв
+function MyTelegram() {
+  const [st, setSt] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const load = () => tgMe().then(setSt).catch(() => setSt({ error: true }));
+  useEffect(() => { load(); }, []);
+  if (!st || st.error) return null;
+  return (
+    <div class="push-log my-tg">
+      <div class="push-log-h">Дубль у Telegram</div>
+      <p class="ofoot" style={{ padding: '2px 0 8px' }}>{st.linked ? 'Підключено: якщо сповіщення не дійде на телефон за 5 хвилин, бот продублює його в Telegram.' : 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот @GraphoGreekBot продублює його вам у Telegram.'}</p>
+      {st.linked ? (
+        <button class="btn outline sm" onClick={async () => { await tgMeForget().catch(() => {}); load(); }}>Відключити</button>
+      ) : (
+        <button class="btn outline sm" onClick={async () => { try { const r = await tgMeLink(); window.open(r.url, '_blank'); setMsg('Натисніть «Start» у боті, потім поверніться сюди.'); } catch (e) { setMsg(e.message); } }}>Підключити мій Telegram</button>
+      )}
+      {!st.linked && <button class="btn outline sm" style={{ marginLeft: '8px' }} onClick={load}>Перевірити</button>}
+      {msg && <p class="otest-msg" role="status">{msg}</p>}
     </div>
   );
 }
