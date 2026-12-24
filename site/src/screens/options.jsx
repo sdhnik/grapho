@@ -362,6 +362,7 @@ function TeacherBot() {
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
           </div>
           {testBtn}
+          <TeacherLog log={st.log} remindToday={st.remindToday} />
         </>
       ) : invite ? (
         <>
@@ -378,6 +379,28 @@ function TeacherBot() {
       )}
       {msg && <p class="ofoot" role="status">{msg}</p>}
     </Section>
+  );
+}
+// Журнал повідомлень викладачці: «Telegram прийняв» означає доставку боту Telegram, а не прочитання
+const TG_KIND = { review: '📋 Погодження', remind: '📋 Нагадування', grade: '📝 Оцінка' };
+const TASK_KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', tf: 'читання', choice: 'читання', match: 'читання', gaps: 'читання', sim: 'симуляція' };
+function TeacherLog({ log, remindToday }) {
+  const t = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const day = (iso) => (iso ? `${+iso.slice(8, 10)}.${iso.slice(5, 7)}` : '');
+  const items = (x) => (x.items || []).map((i) => [day(i.date), TASK_KIND[i.kind] || i.kind].filter(Boolean).join(' ')).join(', ');
+  const todayLogged = log?.some((x) => x.kind === 'remind' && new Date(x.at).toDateString() === new Date().toDateString());
+  return (
+    <div class="push-log tg-log">
+      <div class="push-log-h">Бот надіслав викладачу</div>
+      {log?.length ? log.slice(0, 6).map((x) => (
+        <div class="push-log-r tg-log-r">
+          <span><b>{TG_KIND[x.kind] || x.kind}</b>{items(x) ? ` · ${items(x)}` : ''}</span>
+          <span>{t(x.at)} · {x.ok ? 'Telegram прийняв' : `помилка: ${x.error || 'невідома'}`}</span>
+        </div>
+      )) : <p class="ofoot" style={{ margin: 0 }}>Журнал ведеться з 24.12, записів ще немає.</p>}
+      {!todayLogged && remindToday && <p class="ofoot" style={{ margin: '6px 0 0' }}>{remindToday === 'none' ? 'Сьогоднішнє нагадування не надсилали: усі завдання вже переглянуто.' : 'Сьогодні о 9:00 бот надіслав нагадування. Журналу тоді ще не було, тож відповідь Telegram не записана.'}</p>}
+      <p class="ofoot" style={{ margin: '6px 0 0' }}>Telegram не повідомляє, чи прочитано повідомлення.</p>
+    </div>
   );
 }
 const fmtShort = (iso) => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
