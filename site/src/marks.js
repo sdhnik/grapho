@@ -53,3 +53,23 @@ export function correctedText(fb) {
     .join('')
     .replace(/\s*\[\?\]/g, '');
 }
+
+// Розшифровка рукопису без переносів паперового рядка (рішення учня 24.12):
+// лишаємо лише справжні розриви — порожній рядок (абзац), звертання («Αγαπητή Άννα,»),
+// прощання («Φιλιά,») і підпис (короткий останній рядок). Довжина рядка не змінюється, тож позначки на місцях.
+export function flowText(text = '') {
+  const lines = String(text).split('\n');
+  const words = (l) => l.trim().split(/\s+/).filter(Boolean).length;
+  let out = '';
+  for (let i = 0; i < lines.length; i++) {
+    out += lines[i];
+    if (i === lines.length - 1) break;
+    const cur = lines[i].trim(), next = lines[i + 1].trim();
+    const keep = !cur || !next
+      || (/[,!]$/.test(cur) && words(cur) <= 4)
+      || (/[,!]$/.test(next) && words(next) <= 3)
+      || (i + 1 === lines.length - 1 && words(next) <= 2 && !/[.;?…]$/.test(next));
+    out += keep ? '\n' : ' ';
+  }
+  return out;
+}
