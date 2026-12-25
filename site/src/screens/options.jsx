@@ -37,7 +37,7 @@ function Row({ title, sub, value, valueCls, pill, onClick, href, open, last, lin
   const Tag = href ? 'a' : onClick ? 'button' : 'div';
   return (
     <>
-      <Tag class={`orow${last && !open ? ' last' : ''}${open ? ' open' : ''}${href ? ' olink' : ''}`} href={href} onClick={onClick} aria-expanded={onClick && !href ? !!open : undefined}>
+      <Tag class={`orow${last && !open ? ' last' : ''}${open ? ' open' : ''}${href ? ' orow-link' : ''}`} href={href} onClick={onClick} aria-expanded={onClick && !href ? !!open : undefined}>
         <div class="orow-text">
           <div class="orow-title">{title}</div>
           {sub && <div class="orow-sub">{sub}</div>}
