@@ -238,7 +238,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .osec-head { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
 .osec-head h2 { flex: 1; font-size: 15px; font-weight: 800; }
 .osec-right { font-size: 12px; font-weight: 700; color: var(--ink-3); }
-.orow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); background: none; width: 100%; text-align: left; font: inherit; }
+.orow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 0; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); background: none; width: 100%; text-align: left; font: inherit; }
 button.orow { cursor: pointer; }
 button.orow:hover .orow-title { color: var(--accent-ink); }
 .orow.last { border-bottom: 0; }
