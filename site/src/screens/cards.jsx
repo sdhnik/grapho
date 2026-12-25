@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { nCards, nDays, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, navReplace, setLocal, useStore } from '../hooks.js';
-import { allFeedback, cardLogs, cardsNew, feedbackFor, taskById } from '../data.js';
+import { allFeedback, cardLogs, cardsArchive, cardsNew, feedbackFor, taskById } from '../data.js';
 import { DEVICE } from '../gh.js';
 import { putOut } from '../outbox.js';
 import { accentVariants } from '../fixcheck.js';
-import { STEPS, cardStatus, checkAnswer, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, upcoming } from '../cards.js';
+import { DAY_MAX, STEPS, cardStatus, checkAnswer, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, upcoming } from '../cards.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
 const DAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const KIND_LABEL = { accent: 'наголос', spelling: 'правопис', grammar: 'граматика', vocab: 'лексика', formula: 'формула' };
-export const perDay = () => local('cardsPerDay', 8);
+export const perDay = () => Math.min(DAY_MAX, local('cardsPerDay', DAY_MAX));
 
 // Усі відповіді: журнали з grapho-data + свої локальні (ще не синхронізовані), без повторів.
 function allAnswers() {
@@ -33,7 +33,7 @@ function allAnswers() {
 
 export function deckState(now = new Date()) {
   const fbs = allFeedback();
-  const cards = [...mineCards(cardsNew(), fbs, (id) => !!taskById(id)?.sample), ...formulaCards()];
+  const cards = [...mineCards(cardsNew(), fbs, (id) => !!taskById(id)?.sample, cardsArchive()), ...formulaCards()];
   const answers = allAnswers();
   const st = replay(answers);
   const today = iso(now);
@@ -98,6 +98,7 @@ export function Cards() {
   const days = streak(answers, today);
   const fresh = mine.filter((c) => !st[c.id]).slice(-3).reverse();
   const up = upcoming(cards, st, today, 5);
+  const tomorrow = Math.min(DAY_MAX, (up[1]?.n || 0) + session.later); // разом із тими, що сьогодні не вмістилися
   const doneToday = answers.some((a) => iso(new Date(a.at)) === today);
   const mins = Math.max(1, Math.round(session.all.length * 0.4));
   const freshMine = session.fresh.filter((c) => c.deck === 'mine').length;
@@ -128,7 +129,7 @@ export function Cards() {
               ) : (
                 <>
                   <div class="when">{doneToday ? 'Сьогодні все пройдено' : 'На сьогодні карток немає'}</div>
-                  <div class="ck-big"><b>{up[1]?.n || 0}</b> {nCards(up[1]?.n || 0).replace(/^\d+ /, '')} завтра</div>
+                  <div class="ck-big"><b>{tomorrow}</b> {nCards(tomorrow).replace(/^\d+ /, '')} завтра</div>
                   <p class="ck-hero-p">Нові картки з’являться з наступних відгуків.</p>
                 </>
               )}
@@ -325,10 +326,10 @@ export function CardRun({ deck }) {
 export function CardsDone() {
   useStore();
   const last = local('cards.last', null);
-  const { cards, answers, st, today } = deckState();
+  const { cards, answers, st, today, session } = deckState();
   const days = streak(answers, today);
   const up = upcoming(cards, st, today, 8);
-  const tomorrow = up[1]?.n || 0;
+  const tomorrow = Math.min(DAY_MAX, (up[1]?.n || 0) + session.later);
   const later = up.slice(2).find((u) => u.n > 0);
   const DAYF = ['у неділю', 'у понеділок', 'у вівторок', 'у середу', 'у четвер', 'у пʼятницю', 'у суботу'];
   const sec = last?.seconds || 0;

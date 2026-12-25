@@ -13,13 +13,14 @@ const addDays = (isoDay, n) => {
 };
 
 // Картки з відгуків: state/cards-new.json (пише перевірка) + cards з відгуків, яких там ще немає.
-// Пробні тексти (S-…) не беруться.
-export function mineCards(cardsNew = [], feedbacks = [], isSample = () => false) {
+// Пробні тексти (S-…) не беруться, архівні картки (state/cards-archive.json) теж: їхні відповіді лишаються в журналах.
+export function mineCards(cardsNew = [], feedbacks = [], isSample = () => false, archive = []) {
   const out = new Map();
+  const archived = new Set(archive.map((a) => a.c));
   const add = (c, source, added) => {
     if (!c?.correct || c.certain === false || /^S-/.test(source || '') || isSample(source)) return;
     const id = `m:${source || ''}:${normalize(c.correct)}`;
-    if (!out.has(id)) out.set(id, { id, deck: 'mine', group: c.group || 'граматика', kind: groupKind(c.group), wrote: c.wrote || '', correct: c.correct, rule_uk: c.rule_uk || '', source: source || '', added: added || '' });
+    if (!archived.has(id) && !out.has(id)) out.set(id, { id, deck: 'mine', group: c.group || 'граматика', kind: groupKind(c.group), wrote: c.wrote || '', correct: c.correct, rule_uk: c.rule_uk || '', source: source || '', added: added || '' });
   };
   for (const c of cardsNew) add(c, c.source, c.added);
   for (const fb of feedbacks) for (const c of fb.cards || []) add(c, fb.id, (fb.checked_at || '').slice(0, 10));
@@ -80,15 +81,19 @@ export function replay(answers) {
 // Статус картки для смужки колоди: нова / повторюється / вивчена (інтервал від 14 днів).
 export const cardStatus = (s) => (!s ? 'new' : s.level >= 4 ? 'learned' : 'learning');
 
-// Сесія на сьогодні: спершу ті, що на сьогодні чи прострочені, далі нові (свої помилки першими), разом до perDay.
-// Якщо сьогодні вже відповідали, ці картки в сесію не потрапляють.
-export function sessionFor(cards, st, today, perDay = 8, deck = null) {
+// Найбільше показів на день, разом із простроченими й обома колодами (близько 3 хвилин).
+export const DAY_MAX = 8;
+
+// Сесія на сьогодні: спершу ті, що на сьогодні чи прострочені (найдавніші першими), далі нові (свої помилки першими).
+// Разом з уже зробленими сьогодні не більше perDay; решта прострочених чекає завтра й не губиться.
+export function sessionFor(cards, st, today, perDay = DAY_MAX, deck = null) {
   const pool = deck ? cards.filter((c) => c.deck === deck) : cards;
-  const due = pool.filter((c) => st[c.id] && st[c.id].last !== today && st[c.id].due <= today).sort((a, b) => st[a.id].due.localeCompare(st[b.id].due));
-  const answeredToday = pool.filter((c) => st[c.id]?.last === today).length;
-  const room = Math.max(0, perDay - due.length - answeredToday);
-  const fresh = pool.filter((c) => !st[c.id]).sort((a, b) => (a.deck === b.deck ? 0 : a.deck === 'mine' ? -1 : 1)).slice(0, room);
-  return { due, fresh, all: [...due, ...fresh] };
+  const answeredToday = Object.values(st).filter((s) => s.last === today).length;
+  const room = Math.max(0, Math.min(perDay, DAY_MAX) - answeredToday);
+  const waiting = pool.filter((c) => st[c.id] && st[c.id].last !== today && st[c.id].due <= today).sort((a, b) => st[a.id].due.localeCompare(st[b.id].due));
+  const due = waiting.slice(0, room);
+  const fresh = pool.filter((c) => !st[c.id]).sort((a, b) => (a.deck === b.deck ? 0 : a.deck === 'mine' ? -1 : 1)).slice(0, room - due.length);
+  return { due, fresh, all: [...due, ...fresh], later: waiting.length - due.length };
 }
 
 // Скільки карток на кожен з наступних днів (за станом після сьогоднішніх відповідей).

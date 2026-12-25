@@ -6,7 +6,7 @@ import { correctedText } from './marks.js';
 import { setReviewSource } from './status.js';
 import { lockTime } from './schedule.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-new\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-(?:new|archive)\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -142,6 +142,7 @@ export const simResults = (id) =>
     .filter(Boolean);
 export const challengeFor = (week) => fileData(`challenges/${week}.json`);
 export const cardsNew = () => fileData('state/cards-new.json') || [];
+export const cardsArchive = () => fileData('state/cards-archive.json') || [];
 // Журнали відповідей усіх пристроїв: state/cards-log/<пристрій>/<дата>.json → { device, date, answers }
 export const cardLogs = () =>
   Object.entries(snap.files)
