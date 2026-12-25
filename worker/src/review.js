@@ -21,6 +21,7 @@ const KIND_EL = {
   minitext: 'Μικρό κείμενο',
   letter: 'Γράμμα (Θέμα Α)',
   letter_b: 'Θέμα Β',
+  sim: 'Προσομοίωση εξέτασης',
   reading: 'Κατανόηση γραπτού λόγου',
 };
 const RTYPE_EL = { tf: 'Σωστό / Λάθος', endings: 'Ολοκλήρωση προτάσεων', choice: 'Πολλαπλή επιλογή', gaps: 'Συμπλήρωση κενών', match: 'Αντιστοίχιση' };
@@ -69,6 +70,7 @@ function howEl(t) {
     sentences: 'Ο μαθητής φτιάχνει μία πρόταση από κάθε ομάδα λέξεων: αλλάζει τους τύπους, προσθέτει άρθρα και προθέσεις',
     message: `Ο μαθητής γράφει μήνυμα${range ? ` ${range}` : ''} και καλύπτει όλα τα σημεία`,
     minitext: `Ο μαθητής γράφει σύντομο κείμενο${range ? ` ${range}` : ''}`,
+    sim: 'Ο μαθητής γράφει κείμενο 80–100 λέξεων χωρίς βοήθεια, όπως στις εξετάσεις (δύο θέματα σε 45 λεπτά)',
     letter: `Ο μαθητής γράφει γράμμα${range ? ` ${range}` : ''} και καλύπτει όλα τα σημεία`,
   }[t.kind];
   if (!what) return '';
@@ -90,13 +92,25 @@ function taskBody(t, saved) {
   return `${howEl(t)}${seen}${field}${ptsBlock}${items}`;
 }
 
+const kindEl = (t) => {
+  if (t.reading) return `${t.sim ? `${KIND_EL.sim} · ` : ''}${KIND_EL.reading} · ${RTYPE_EL[t.rtype] || ''}`;
+  if (t.kind === 'sim') return `${KIND_EL.sim} · Θέμα ${t.part === 'B' ? 'Β' : 'Α'}`;
+  return KIND_EL[t.kind] || t.kind;
+};
+
+// Назва завдання для сповіщень і журналу учня: тема симуляції прихована до її початку.
+export const studentTitle = (t) => {
+  if (!t?.sim && t?.kind !== 'sim') return t?.title_uk || t?.title || null;
+  return t.kind === 'sim' ? `Симуляція, письмо ${t.part === 'B' ? 'Б' : 'А'}` : 'Симуляція, читання';
+};
+
 export function reviewPage({ key, review, tasks, saved, started = {}, demo = false }) {
   const blocks = review.ids
     .map((id) => {
       const t = tasks[id];
       if (!t) return '';
       const s = saved[id];
-      const kind = t.reading ? `${KIND_EL.reading} · ${RTYPE_EL[t.rtype] || ''}` : KIND_EL[t.kind] || t.kind;
+      const kind = kindEl(t);
       const state = s ? `<span class="st ${s.status}">${s.status === 'approved' ? '✓ Εγκρίθηκε' : 'Ζητήθηκε άλλη άσκηση'}</span>` : started[id] ? '<span class="st used">Χρησιμοποιήθηκε</span>' : '';
       // Η ώρα της άσκησης πέρασε: χρησιμοποιήθηκε όπως ήταν, δεν αλλάζει πια
       if (started[id]) return `<div class="task" data-id="${esc(id)}">
@@ -159,7 +173,7 @@ var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.cre
 // Чи потребує завдання погодження (те саме правило, що в застосунку, status.js → needsReview).
 export function needsReview(t, tr) {
   if (!tr?.from || !t) return false;
-  if (t.sample || t.pilot || t.clean_of || t.sim || t.kind === 'diagnostic') return false;
+  if (t.sample || t.pilot || t.clean_of || t.kind === 'diagnostic') return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
 

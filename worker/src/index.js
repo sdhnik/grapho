@@ -4,7 +4,7 @@ import { isWorkday, lockDay, workdayOnOrBefore } from './holidays.js';
 import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, newKey, page, scaleFor } from './teacher.js';
-import { DEMO, createReview, editableField, getReview, needsReview, reviewPage } from './review.js';
+import { DEMO, createReview, editableField, getReview, needsReview, reviewPage, studentTitle } from './review.js';
 import { botName, createInvite, getStudent, getTeacher, gradeMessage, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
@@ -181,7 +181,7 @@ async function reviewRoute(req, env, url) {
     if (b.status === 'changes' && (edited || !String(b.comment || '').trim())) return Response.json({ error: edited ? 'edited' : 'reason' }, { status: 400 });
     const at = new Date().toISOString();
     await putJson(env, `review/${b.id}.json`, { id: b.id, status: b.status, comment: String(b.comment || '').slice(0, 2000), ...(edited ? { edited } : {}), saved_at: at }, `Викладач: ${b.status === 'approved' ? 'погоджено' : 'потрібні зміни'} ${b.id}`);
-    const title = t.title_uk || b.id;
+    const title = studentTitle(t) || b.id;
     await broadcast(env, 'feedback', { title: b.status === 'approved' ? 'Викладач погодив завдання' : 'Викладач просить змінити завдання', body: title, url: '#/practice', tag: `review-${b.id}` }).catch(() => 0);
     return Response.json({ ok: true });
   }
@@ -257,7 +257,7 @@ async function pendingReview(env, paths, read, tasks, program, now, profile) {
 // Журнал повідомлень викладачці (рішення учня 24.12): що й коли бот надіслав і чи прийняв Telegram.
 // Telegram не каже, чи повідомлення прочитано, тож журнал цього не обіцяє.
 async function teacherSend(env, chat, kind, items, text) {
-  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: t.title_uk || t.title || null })) };
+  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: studentTitle(t) })) };
   try {
     await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
     entry.ok = true;
@@ -344,7 +344,7 @@ export async function printNotice(env, ctx) {
   }
   await env.KV.put(`once:print:${nz.date}`, '1', { expirationTtl: 3 * 86400 });
   if (!need.length) return 0;
-  const names = hand.sort((a, b) => a.date.localeCompare(b.date)).map((t) => t.title_uk || t.id).join(', ');
+  const names = hand.sort((a, b) => a.date.localeCompare(b.date)).map((t) => studentTitle(t) || t.id).join(', ');
   await broadcast(env, 'write', { title: 'Час друкувати бланки', body: `На вихідні: ${names}. Завдання вже не зміняться.`, url: '#/practice', tag: `print-${nz.date}` });
   return need.length;
 }

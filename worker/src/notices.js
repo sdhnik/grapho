@@ -38,7 +38,9 @@ export function dueNotices({ paths, tasks, profile, program, seenFeedback, now, 
     const today = Object.values(tasks).filter((t) => t && t.date === date && !t.optional && !t.pilot && !has.has(`texts/${t.id}/text.json`));
     if (today.length) {
       const t = today.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0];
-      out.push({ kind: 'write', once: `write:${date}`, data: { title: 'Час писати', body: `${t.title_uk || 'Завдання на сьогодні'}${t.minutes ? ` · ${t.minutes} хв` : ''}`, url: `#/write/${encodeURIComponent(t.id)}` } });
+      // Тема симуляції відкривається лише з відліком, тож у сповіщенні її немає
+      if (t.kind === 'sim') out.push({ kind: 'write', once: `write:${date}`, data: { title: 'Час писати', body: 'Симуляція іспиту', url: '#/sim' } });
+      else out.push({ kind: 'write', once: `write:${date}`, data: { title: 'Час писати', body: `${t.title_uk || 'Завдання на сьогодні'}${t.minutes ? ` · ${t.minutes} хв` : ''}`, url: `#/write/${encodeURIComponent(t.id)}` } });
     }
   }
 
