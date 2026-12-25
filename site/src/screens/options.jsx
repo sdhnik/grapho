@@ -4,6 +4,7 @@ import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
 import { BUILD, forgetToken, getGh, isPhone, tokenDaysLeft } from '../gh.js';
 import { data, profile, refresh, tasks, textFor } from '../data.js';
+import { DAY_MAX } from '../cards.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
 import { pushLog, pushReady, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
@@ -226,9 +227,9 @@ function About() {
   const g = p.gender || local('gender', null);
   const exam = p.exam || '2027-05-11';
   const [open, setOpen] = useState(false);
-  const [n, setN] = useState(local('cardsPerDay', 8));
+  const [n, setN] = useState(Math.min(DAY_MAX, local('cardsPerDay', DAY_MAX)));
   const step = (d) => {
-    const v = Math.min(30, Math.max(3, n + d));
+    const v = Math.min(DAY_MAX, Math.max(3, n + d));
     setN(v);
     setLocal('cardsPerDay', v);
   };

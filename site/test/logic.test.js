@@ -279,6 +279,23 @@ describe('картки', () => {
     expect(s.all.length).toBe(5);
     expect(s.all[0].deck).toBe('mine');
   });
+  it('не більше 8 показів на день разом із простроченими й обома колодами', () => {
+    const cards = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, deck: i % 2 ? 'mine' : 'formulas' }));
+    const st = Object.fromEntries(cards.slice(0, 13).map((c, i) => [c.id, { level: 1, last: '2026-12-20', due: `2026-12-${20 + (i % 5)}` }]));
+    const s = sessionFor(cards, st, '2026-12-28', 30);
+    expect([s.due.length, s.fresh.length, s.later]).toEqual([8, 0, 5]);
+    expect(s.due.map((c) => st[c.id].due)).toEqual([...s.due.map((c) => st[c.id].due)].sort());
+    // після 8 відповідей нічого не додається, навіть якщо відкрити одну колоду
+    for (const c of s.due) st[c.id] = { level: 1, last: '2026-12-28', due: '2026-12-29' };
+    expect(sessionFor(cards, st, '2026-12-28').all.length).toBe(0);
+    expect(sessionFor(cards, st, '2026-12-28', 8, 'mine').all.length).toBe(0);
+    expect(sessionFor(cards, st, '2026-12-29').all.length).toBe(8);
+  });
+  it('архівна картка зникає з колоди, решта лишається', () => {
+    const src = [{ wrote: 'Καθε', correct: 'Κάθε', source: 'P' }, { wrote: 'γιά', correct: 'για', source: 'P' }];
+    expect(mineCards(src, [], undefined, [{ c: 'm:P:για' }]).map((c) => c.correct)).toEqual(['Κάθε']);
+    expect(mineCards(src).length).toBe(2);
+  });
   it('перевірка відповіді', () => {
     const f = formulaCards().find((c) => c.id === 'f-letter-thanks-host');
     expect(checkAnswer(f, "σ’ ευχαριστώ για τη φιλοξενία")).toBe(true);
