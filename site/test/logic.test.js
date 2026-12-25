@@ -574,3 +574,30 @@ describe('журнал доставки', () => {
     expect(shortState([lr], 't', now).value).toBe('є невідомі');
   });
 });
+
+describe('симуляції на погодженні', () => {
+  const A = { id: 's1-A', kind: 'sim', sim: 's1', part: 'A', date: '2027-02-28', title_uk: 'СЕКРЕТНА ТЕМА', prompt_el: 'Γράψτε ένα γράμμα.' };
+  const R = { id: 's1-R1', sim: 's1', rtype: 'tf', date: '2027-02-28', title_uk: 'СЕКРЕТНА ТЕМА', items: [], reading: true };
+  it('викладачка погоджує письмо й читання симуляції', async () => {
+    const { needsReview, reviewPage } = await import('../../worker/src/review.js');
+    const st = await import('../src/status.js');
+    const tr = { from: '2026-12-24' };
+    st.setReviewSource({ review: () => null, program: () => ({ teacher_review: tr }) });
+    for (const t of [A, R]) { expect(needsReview(t, tr)).toBe(true); expect(st.needsReview(t)).toBe(true); }
+    st.setReviewSource({ review: () => null, program: () => null });
+    const html = reviewPage({ key: 'k', review: { ids: [A.id, R.id] }, tasks: { [A.id]: A, [R.id]: R }, saved: {} });
+    expect(html).toContain('Προσομοίωση εξέτασης · Θέμα Α');
+    expect(html).toContain('Γράψτε ένα γράμμα.');
+    const { reviewMessage } = await import('../../worker/src/tg.js');
+    expect(reviewMessage([A, R], 'u', false)).toContain('προσομοίωση, ανάγνωση');
+  });
+  it('тема не потрапляє в сповіщення й журнал учня', async () => {
+    const { studentTitle } = await import('../../worker/src/review.js');
+    expect(studentTitle(A)).toBe('Симуляція, письмо А');
+    expect(studentTitle(R)).toBe('Симуляція, читання');
+    expect(studentTitle({ kind: 'copy', title_uk: 'Перепиши' })).toBe('Перепиши');
+    const n = dueNotices({ paths: [], tasks: { [A.id]: A }, seenFeedback: null, now: new Date('2027-02-28T13:05:00Z') }).find((x) => x.kind === 'write');
+    expect(n.data.url).toBe('#/sim');
+    expect(JSON.stringify(n)).not.toContain('СЕКРЕТНА');
+  });
+});

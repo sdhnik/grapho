@@ -91,16 +91,17 @@ const dd = (iso) => {
   const d = new Date(`${iso}T12:00:00Z`);
   return `${DAYS_EL[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
-const KIND_EL = { copy: 'αντιγραφή', accents: 'τονισμός', sentences: 'προτάσεις', message: 'μήνυμα', minitext: 'μικρό κείμενο', letter: 'γράμμα', letter_b: 'Θέμα Β', reading: 'ανάγνωση' };
+const KIND_EL = { copy: 'αντιγραφή', accents: 'τονισμός', sentences: 'προτάσεις', message: 'μήνυμα', minitext: 'μικρό κείμενο', letter: 'γράμμα', letter_b: 'Θέμα Β', reading: 'ανάγνωση', sim: 'προσομοίωση, γραπτό' };
+const kindEl = (t) => (t.reading ? (t.sim ? 'προσομοίωση, ανάγνωση' : KIND_EL.reading) : KIND_EL[t.kind] || t.kind);
 
 export function reviewMessage(items, url, resent) {
-  const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
+  const lines = items.map((t) => `• ${dd(t.date)} · ${kindEl(t)}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
   return `📋 <b>ΕΓΚΡΙΣΗ · ασκήσεις που δεν έχουν γίνει ακόμα</b>\n${resent ? 'Ασκήσεις για έγκριση' : 'Νέες ασκήσεις για έγκριση'}:\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, η άσκηση θα ανοίξει στον μαθητή την ημέρα της χωρίς έγκριση.`;
 }
 
 // Ввічливе нагадування о 9:00 в день межі (чт — четвергове, пт — вихідні): лише завдання без відповіді. Нейтрально, без згадки учня (рішення учня 24.12).
 export function reminderMessage(items, url, until) {
-  const lines = items.map((t) => `• ${dd(t.date)} · ${KIND_EL[t.reading ? 'reading' : t.kind] || t.kind}`);
+  const lines = items.map((t) => `• ${dd(t.date)} · ${kindEl(t)}`);
   const note = `<blockquote>${items.length > 1 ? 'Οι ασκήσεις δεν έχουν γίνει ακόμα. Παρακαλούμε δείτε αν είναι κατάλληλες' : 'Η άσκηση δεν έχει γίνει ακόμα. Παρακαλούμε δείτε αν είναι κατάλληλη'} ή αν πρέπει να αλλάξει κάτι. Ευχαριστούμε πολύ!</blockquote>`;
   const end = until ? `Αν δεν προλάβετε μέχρι τις ${until}, θα χρησιμοποιηθεί ${items.length > 1 ? 'ό,τι υπάρχει τώρα' : 'η άσκηση όπως είναι'}.` : 'Αν δεν προλάβετε, δεν πειράζει: θα χρησιμοποιηθεί η άσκηση όπως είναι.';
   return `📋 <b>ΕΓΚΡΙΣΗ · ${items.length > 1 ? 'ασκήσεις' : 'άσκηση'} χωρίς απάντηση ακόμα</b>\n${lines.map(esc).join('\n')}\n\n${note}\n\n${esc(url)}\n\n${end}`;
