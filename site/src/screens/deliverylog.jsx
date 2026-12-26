@@ -65,9 +65,9 @@ function Column({ who, title, sub, items, error }) {
   const F = who === 'me' ? ME_FILTERS : T_FILTERS;
   const shown = flt === 'all' ? items : items.filter((i) => i.status === flt);
   const g = groups(shown);
-  // перший проблемний запис розгорнуто одразу, щоб було видно, де застрягло
-  const firstBad = shown.find((i) => i.status === 'fail' || i.status === 'via' || i.status === 'unknown');
-  const isOpen = (i) => (open === null ? firstBad && i.key === firstBad.key : open === i.key);
+  // найновіший запис розгорнуто одразу (рішення учня 26.12)
+  const latest = g.recent[0]?.items[0] || g.older[0]?.items[0];
+  const isOpen = (i) => (open === null ? latest && i.key === latest.key : open === i.key);
   const toggle = (i) => setOpen(isOpen(i) ? '' : i.key);
   return (
     <section class="log-col">
