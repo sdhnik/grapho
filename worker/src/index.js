@@ -64,9 +64,9 @@ async function withAck(env, data) {
   const d = { ...data, ack: newKey() };
   const student = hasBot(env) ? await getStudent(env) : null;
   if (!student) return { ...d, noTg: true };
-  const pend = ((await env.KV.get('pend', 'json')) || []).filter((x) => Date.now() - x.t < 3600e3);
-  pend.push({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url });
-  await env.KV.put('pend', JSON.stringify(pend.slice(-20)));
+  // Кожне сповіщення — окремий ключ: спільний масив губив записи, коли кілька запусків писали його одночасно,
+  // а підтвердження з телефона приходило в інший вузол Cloudflare раніше, ніж туди доходив новий запис (26.12).
+  await env.KV.put(`pend:${d.ack}`, JSON.stringify({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url }), { expirationTtl: 3600 });
   return d;
 }
 
@@ -98,6 +98,11 @@ async function broadcast(env, kind, data) {
   }
   // Журнал останніх сповіщень: коли сервер справді надіслав і що відповів сервіс сповіщень
   await pushLogAdd(env, { id: data.ack, at: new Date().toISOString(), title: data.title, body: data.body || null, tg: !data.noTg, log });
+  // Сервіс сповіщень не прийняв жодного — дубль у Telegram одразу, без 5 хв очікування
+  if (!sent && !data.noTg) {
+    await env.KV.delete(`pend:${data.ack}`);
+    await tgFallback(env, { id: data.ack, title: data.title, body: data.body, url: data.url });
+  }
   return sent;
 }
 
@@ -349,19 +354,24 @@ export async function printNotice(env, ctx) {
   return need.length;
 }
 
-// Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
-async function pendFallback(env) {
-  const pend = await env.KV.get('pend', 'json');
-  if (!pend?.length) return;
-  const due = pend.filter((x) => Date.now() - x.t >= 5 * 60e3);
-  if (!due.length) return;
-  await env.KV.put('pend', JSON.stringify(pend.filter((x) => Date.now() - x.t < 5 * 60e3)));
+// Дубль сповіщення в Telegram учня з позначкою в журналі.
+async function tgFallback(env, x) {
   const student = await getStudent(env);
   if (!student) return;
-  const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  for (const x of due) {
-    const err = await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
-    await pushLogPatch(env, x.id, err ? { tgAt: new Date().toISOString(), tgOk: false, tgError: err } : { tgAt: new Date().toISOString(), tgOk: true });
+  const esc = (v) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const err = await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
+  await pushLogPatch(env, x.id, err ? { tgAt: new Date().toISOString(), tgOk: false, tgError: err } : { tgAt: new Date().toISOString(), tgOk: true });
+}
+
+// Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
+async function pendFallback(env) {
+  const { keys } = await env.KV.list({ prefix: 'pend:' });
+  for (const k of keys) {
+    const x = await env.KV.get(k.name, 'json');
+    if (!x || Date.now() - x.t < 5 * 60e3) continue;
+    await env.KV.delete(k.name);
+    if (await env.KV.get(`ack:${x.id}`)) continue;
+    await tgFallback(env, x);
   }
 }
 
@@ -431,9 +441,10 @@ export default {
       // Телефон підтверджує отримання (з service worker; id випадковий і живе до години)
       const b = await req.json().catch(() => ({}));
       if (!b.id || !/^[A-Za-z0-9]{8,32}$/.test(b.id)) return json(req, { ok: false }, 400);
-      const pend = (await env.KV.get('pend', 'json')) || [];
-      if (pend.some((x) => x.id === b.id)) await env.KV.put('pend', JSON.stringify(pend.filter((x) => x.id !== b.id)));
-      await pushLogPatch(env, b.id, { ackAt: new Date().toISOString() });
+      // Окремий ключ: запис у журналі в цьому вузлі може бути ще не видно, а ключ точно дійде до перевірки через 5 хв
+      const at = new Date().toISOString();
+      await env.KV.put(`ack:${b.id}`, at, { expirationTtl: 2 * 86400 });
+      await pushLogPatch(env, b.id, { ackAt: at });
       return json(req, { ok: true });
     }
     if (url.pathname === '/tg/me') {
@@ -444,7 +455,9 @@ export default {
     }
     if (url.pathname === '/push/log') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
-      return json(req, { log: (await env.KV.get('push:log', 'json')) || [] });
+      const log = (await env.KV.get('push:log', 'json')) || [];
+      for (const e of log) if (e.id && !e.ackAt && Date.now() - new Date(e.at) < 2 * 86400e3) e.ackAt = (await env.KV.get(`ack:${e.id}`)) || undefined;
+      return json(req, { log });
     }
     if (url.pathname === '/test' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
