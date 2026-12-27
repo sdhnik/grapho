@@ -9,7 +9,7 @@ import { Write } from './screens/write.jsx';
 import { Sent } from './screens/sent.jsx';
 import { Corrected, Feedback } from './screens/feedback.jsx';
 import { flushOut } from './outbox.js';
-import { syncPush } from './push.js';
+import { dropPush } from './push.js';
 import { Read, ReadResult } from './screens/read.jsx';
 import { Practice } from './screens/practice.jsx';
 import { Options } from './screens/options.jsx';
@@ -63,7 +63,7 @@ export function App() {
     loadSnapshot();
     loadQueue().then(() => flush());
     flushOut();
-    syncPush().catch(() => {});
+    dropPush().catch(() => {});
     refresh();
     const vis = () => {
       if (document.visibilityState === 'visible') {

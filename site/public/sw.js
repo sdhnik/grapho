@@ -60,26 +60,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(networkFirst(req));
 });
 
-// ---- Сповіщення з сервера Γράφω ----
-self.addEventListener('push', (e) => {
-  let d = {};
-  try {
-    d = e.data ? e.data.json() : {};
-  } catch {
-    d = { body: e.data && e.data.text() };
-  }
-  // Підтвердження серверу: сповіщення дійшло, дубль у Telegram не потрібен
-  const ack = d.ack ? fetch('https://grapho.sdhnik.workers.dev/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.ack }) }).catch(() => {}) : null;
-  e.waitUntil(Promise.all([ack,
-    self.registration.showNotification(d.title || 'Γράφω', {
-      body: d.body || '',
-      icon: './icons/icon-192.png',
-      badge: './icons/badge-96.png',
-      tag: d.tag || d.url || 'grapho',
-      data: { url: d.url || '#/' },
-    })
-  ]));
-});
+// Push прибрано (рішення учня 27.12): нагадування приходять лише в Telegram.
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

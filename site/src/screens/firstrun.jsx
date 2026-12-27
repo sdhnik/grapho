@@ -1,4 +1,4 @@
-import { syncPush } from '../push.js';
+import { tgMeLink } from '../push.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
 import { Icon, Logo } from '../icons.jsx';
@@ -327,7 +327,7 @@ function Layout() {
 const STEPS = [
   { id: 'gender', title: 'Звертання', done: 'Звертання: обрано' },
   { id: 'connect', title: 'Підключення' },
-  { id: 'notify', title: 'Сповіщення на телефоні', text: 'Нагадаємо, коли час писати, і скажемо, коли відгук готовий.' },
+  { id: 'notify', title: 'Нагадування в Telegram', text: 'Нагадаємо, коли час писати, і скажемо, коли відгук готовий.' },
   { id: 'layout', title: 'Грецька розкладка', phoneTitle: 'Грецька розкладка на ПК', text: 'Перевіримо на ПК. Якщо розкладки немає, покажемо, як її додати.' },
   { id: 'diag', title: 'Діагностика почерку', text: 'Роздрукуй бланк: зверху текст-зразок (~40 слів), під ним лінії й мітки по кутах. Перепиши текст від руки й сфотографуй бланк. Мітки допоможуть точніше розпізнати почерк.' },
 ];
@@ -378,8 +378,8 @@ function PhoneFirstRun({ done, current, rerender }) {
   if (scan) return <Scanner onClose={() => setScan(false)} onDone={() => { setScan(false); rerender(); }} />;
   async function allow() {
     try {
-      if (typeof Notification !== 'undefined') await Notification.requestPermission();
-      await syncPush();
+      const r = await tgMeLink();
+      window.open(r.url, '_blank');
     } catch {}
     mark('notify', 'asked');
     rerender();
@@ -419,7 +419,7 @@ function PhoneFirstRun({ done, current, rerender }) {
               <>
                 <Kinds />
                 <div class="fr-btns col">
-                  <button class="btn" onClick={allow}><Icon name="bell" size={18} />Дозволити сповіщення</button>
+                  <button class="btn" onClick={allow}><Icon name="bell" size={18} />Підключити Telegram</button>
                   <button class="btn outline" onClick={() => { mark('notify', 'later'); rerender(); }}>Пізніше</button>
                 </div>
               </>
@@ -474,10 +474,10 @@ function PcFirstRun({ done, current, rerender }) {
       </div>
     );
     footText = phoneConnected() ? 'Телефон підключено.' : 'Телефон ще не підключено. Це можна зробити й пізніше в Опціях.';
-    primary = <button class="btn" disabled={!hasToken()} onClick={go}>Далі: сповіщення</button>;
+    primary = <button class="btn" disabled={!hasToken()} onClick={go}>Далі: нагадування</button>;
   } else if (step === 'notify') {
-    title = 'Сповіщення на телефоні';
-    sub = 'Сповіщення приходять лише на телефон. Дозвіл попросимо в першому запуску на телефоні, кожне можна вимкнути в Опціях.';
+    title = 'Нагадування в Telegram';
+    sub = 'Нагадування надсилає бот @GraphoGreekBot у Telegram. Підключити його можна з телефона або в Опціях, кожне нагадування можна вимкнути.';
     body = <section class="fr-box fr-narrow"><Kinds /></section>;
     primary = <button class="btn" onClick={() => { mark('notify', 'pc'); go(); }}>Далі: грецька розкладка</button>;
   } else if (step === 'layout') {
