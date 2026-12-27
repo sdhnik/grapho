@@ -43,7 +43,6 @@ async function authorized(req, env) {
 
 
 // Надіслати всім пристроям, у яких увімкнено цей тип сповіщень.
-const APP = 'https://sdhnik.github.io/grapho/';
 // Журнал сповіщень учня (рішення 24.12): надіслано сервером → телефон підтвердив → дубль у Telegram.
 async function pushLogAdd(env, entry) {
   const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-59);
@@ -65,7 +64,7 @@ async function prefsFor(env) {
 
 async function tgDeliver(env, student, x) {
   const esc = (v) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  const body = { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } };
+  const body = { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}`, parse_mode: 'HTML' }; // без посилання: воно відкривало Chrome (рішення учня 27.12)
   const once = () => tg(env, 'sendMessage', body).then(() => null, (e) => String(e.message || e).slice(0, 200));
   // Одна повторна спроба через 3 с (збій мережі чи Telegram)
   const err = await once();
