@@ -21,7 +21,7 @@ export function DeliveryLog({ q }) {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const meItems = me?.log ? me.log.map((x) => pushItem(x, Date.now(), linked)) : null;
+  const meItems = me?.log ? me.log.map((x) => pushItem(x)) : null;
   const tItems = t?.log ? [...t.log.map(teacherItem), legacyRemind(t.remindToday, t.log)].filter(Boolean) : null;
   const pick = (k) => { setTab(k); history.replaceState(null, '', k === 't' ? '#/log?tab=t' : '#/log'); };
   return (
@@ -30,13 +30,13 @@ export function DeliveryLog({ q }) {
         <a class="icon-btn" href="#/options" aria-label="Назад" onClick={(e) => { e.preventDefault(); goBack('#/options'); }}><Icon name="back" /></a>
         <div class="titles">
           <h1>Журнал доставки</h1>
-          <div class="log-sub">Чи дійшли сповіщення і де застрягли</div>
+          <div class="log-sub">Чи дійшли нагадування й повідомлення</div>
         </div>
       </header>
       <main class="main log-main">
         {wide ? (
           <div class="log-cols">
-            <Column who="me" title="Мені" sub="сповіщення на телефон" items={meItems} error={me?.error} />
+            <Column who="me" title="Мені" sub="нагадування в Telegram" items={meItems} error={me?.error} />
             <Column who="t" title="Викладачці" sub="повідомлення бота в Telegram" items={tItems} error={t?.error} />
           </div>
         ) : (

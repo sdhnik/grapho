@@ -32,7 +32,9 @@ export async function syncPush() {
   return true;
 }
 
-export const testPush = (samples, delay = false) => call('/test', { device: DEVICE, samples, delay });
+export const testPush = (samples) => call('/test', { device: DEVICE, samples });
+// Які нагадування надсилати (Telegram, рішення учня 27.12)
+export const savePrefs = (prefs) => call('/prefs', { prefs });
 
 // Посилання для викладача на один текст (14 днів). revoke — ключ попереднього, щоб його скасувати.
 export const shareText = (id, revoke, tg = false) => call('/share', { id, revoke, tg });

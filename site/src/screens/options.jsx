@@ -7,7 +7,7 @@ import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { DAY_MAX } from '../cards.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushLog, pushReady, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
+import { pushLog, pushReady, savePrefs, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 import { legacyRemind, pushItem, shortState, teacherItem } from '../delivery.js';
 
@@ -147,58 +147,49 @@ function Schedule() {
 
 // ---- Нагадування ----
 function Reminders() {
-  const phone = isPhone();
-  const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  // Рішення учня 27.12: нагадування йдуть лише в Telegram (push на Android запізнювався)
   const [, force] = useState(0);
   const r = local('reminders', { write: true, cards: true, feedback: true });
   const [msg, setMsg] = useState(null);
+  const [tgSt, setTgSt] = useState(null);
+  const loadTg = () => tgMe().then(setTgSt).catch(() => setTgSt({ error: true }));
+  useEffect(() => { if (pushReady()) loadTg(); }, []);
   const set = (k, v) => {
-    setLocal('reminders', { ...r, [k]: v });
+    const next = { ...r, [k]: v };
+    setLocal('reminders', next);
     force((x) => x + 1);
-    syncPush().catch(() => setMsg('Не вдалося зберегти вибір на сервері. Спробую ще раз пізніше.'));
+    savePrefs(next).catch(() => setMsg('Не вдалося зберегти вибір на сервері. Спробуйте ще раз пізніше.'));
+    syncPush().catch(() => {});
   };
-  async function ask() {
-    try {
-      await Notification.requestPermission();
-      await syncPush();
-    } catch {}
-    force((x) => x + 1);
-  }
-  async function testLater() {
-    setMsg('Надсилаю…');
-    try {
-      await syncPush();
-      const r = await testPush([{ title: 'Час писати', body: 'Пробне: сповіщення доходять, навіть коли Γράφω закритий.', url: '#/options' }], true);
-      setMsg(r.later ? 'Сповіщення прийде приблизно за 2–3 хвилини. Закрий Γράφω й заблокуй екран.' : 'Не вдалося запланувати.');
-    } catch (e) {
-      setMsg(e.message);
-    }
-  }
   async function test() {
     setMsg('Надсилаю…');
     try {
-      await syncPush();
       // ті самі тексти, що приходитимуть: найближче завдання й відгук на пробний текст
       const now = isoDate(new Date());
       const next = tasks().find((t) => !t.optional && t.date && t.date >= now && !textFor(t.id)) || tasks().find((t) => !t.optional);
       const sample = tasks().find((t) => t.sample);
-      const r = await testPush([
+      const res = await testPush([
         { title: 'Час писати', body: next ? `${next.title_uk || 'Завдання на сьогодні'}${next.minutes ? ` · ${next.minutes} хв` : ''}` : 'Завдання на сьогодні', url: next ? `#/write/${next.id}` : '#/' },
         { title: 'Відгук готовий', body: sample?.title_uk || 'твій текст', url: sample ? `#/feedback/${sample.id}` : '#/practice' },
-        { title: 'Оцінка викладача', body: `8 / 10 · ${sample?.title_uk || 'твій текст'}`, url: sample ? `#/feedback/${sample.id}` : '#/practice' },
       ]);
-      setMsg(r.status >= 200 && r.status < 300 ? 'Надіслано три пробні: «Час писати», «Відгук готовий» і «Оцінка викладача». Мають з’явитися за кілька секунд.' : `Сервер сповіщень відповів ${r.status}.`);
+      setMsg(res.status === 200 ? 'Надіслано два пробні нагадування в Telegram: «Час писати» і «Відгук готовий».' : 'Telegram не прийняв пробне нагадування. Подробиці в журналі доставки.');
     } catch (e) {
       setMsg(e.message);
     }
   }
-  let banner;
-  if (!phone) banner = <Banner icon="bell" title="Лише на телефоні" sub="на ПК сповіщення не приходять" />;
-  else if (perm === 'granted') banner = <Banner icon="bell" title="Дозволено на телефоні" sub="на ПК сповіщення не приходять" />;
+  async function link() {
+    try { const x = await tgMeLink(); window.open(x.url, '_blank'); setMsg('Натисніть «Start» у боті, потім поверніться сюди й натисніть «Перевірити».'); } catch (e) { setMsg(e.message); }
+  }
+  const linked = tgSt?.linked;
+  let banner = null;
+  if (!pushReady()) banner = null;
+  else if (!tgSt) banner = null;
+  else if (tgSt.error) banner = <Banner tone="warn" icon="bell" title="Сервер Γράφω недоступний" sub="не вдалося перевірити Telegram" />;
+  else if (linked) banner = <Banner icon="bell" title="Нагадування приходять у Telegram" sub="бот @GraphoGreekBot · на телефоні й на ПК" />;
   else
     banner = (
-      <Banner tone="warn" icon="bell" title="Сповіщення не дозволено" sub={perm === 'denied' ? 'дозволь у налаштуваннях Chrome для цього сайту' : 'без дозволу нагадування не прийдуть'}>
-        {perm === 'default' && <button class="btn sm obanner-btn" onClick={ask}>Дозволити сповіщення</button>}
+      <Banner tone="warn" icon="bell" title="Telegram не підключено" sub="без нього нагадування не прийдуть">
+        <button class="btn sm obanner-btn" onClick={link}>Підключити Telegram</button>
       </Banner>
     );
   return (
@@ -207,16 +198,21 @@ function Reminders() {
       <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="після перевірки й коли викладач поставить оцінку" on={r.feedback} onChange={(v) => set('feedback', v)} />
-      {pushReady() && <MyTelegram />}
       {pushReady() && <PushLogRow />}
-      {phone && perm === 'granted' && pushReady() && (
+      {pushReady() && tgSt && !tgSt.error && (
         <div class="orow-edit half otest-pair">
-          <button class="btn outline" onClick={test}><Icon name="bell" size={18} />Пробне сповіщення</button>
-          <button class="btn outline" onClick={testLater}><Icon name="clock" size={18} />Пробне через 2 хв</button>
+          {linked ? (
+            <>
+              <button class="btn outline" onClick={test}><Icon name="bell" size={18} />Пробне нагадування</button>
+              <button class="btn outline" onClick={async () => { await tgMeForget().catch(() => {}); loadTg(); }}>Відключити Telegram</button>
+            </>
+          ) : (
+            <button class="btn outline" onClick={loadTg}>Перевірити</button>
+          )}
         </div>
       )}
       {msg && <p class="ofoot" role="status">{msg}</p>}
-      <p class="ofoot">{pushReady() ? 'Картки нагадають о 19:00, якщо сьогодні їх ще не пройдено.' : 'Сповіщення запрацюють, щойно сервер Γράφω буде підключено.'}</p>
+      <p class="ofoot">{pushReady() ? 'Картки нагадають о 19:00, якщо сьогодні їх ще не пройдено.' : 'Нагадування запрацюють, щойно сервер Γράφω буде підключено.'}</p>
     </Section>
   );
 }
@@ -397,31 +393,6 @@ function PushLogRow() {
   useEffect(() => { pushLog().then((r) => setLog(r.log || [])).catch(() => setLog([])); }, []);
   if (!log) return null;
   const st = shortState(log.map((x) => pushItem(x)), 'me');
-  return <Row title="Журнал доставки" sub={st.last || 'що й коли надіслано на телефон'} value={st.value} valueCls={st.bad ? 'bad' : 'good'} href="#/log" />;
+  return <Row title="Журнал доставки" sub={st.last || 'що й коли надіслано в Telegram'} value={st.value} valueCls={st.bad ? 'bad' : 'good'} href="#/log" />;
 }
 
-// Дубль у Telegram учня: якщо телефон не підтвердив сповіщення за 5 хв
-function MyTelegram() {
-  const [st, setSt] = useState(null);
-  const [open, setOpen] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const load = () => tgMe().then(setSt).catch(() => setSt({ error: true }));
-  useEffect(() => { load(); }, []);
-  if (!st || st.error) return null;
-  return (
-    <Row title="Дубль у Telegram" sub="якщо телефон не підтвердить сповіщення за 5 хв" value={st.linked ? 'підключено' : 'не підключено'} valueCls={st.linked ? 'good' : ''} open={open} onClick={() => setOpen(!open)}>
-      <p class="ofoot" style={{ marginTop: 0 }}>{st.linked ? 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот продублює його в Telegram.' : 'Якщо сповіщення не дійде на телефон за 5 хвилин, бот @GraphoGreekBot продублює його вам у Telegram.'}</p>
-      <div class="orow-edit half">
-        {st.linked ? (
-          <button class="btn outline" onClick={async () => { await tgMeForget().catch(() => {}); load(); }}>Відключити</button>
-        ) : (
-          <>
-            <button class="btn outline" onClick={async () => { try { const r = await tgMeLink(); window.open(r.url, '_blank'); setMsg('Натисніть «Start» у боті, потім поверніться сюди.'); } catch (e) { setMsg(e.message); } }}>Підключити</button>
-            <button class="btn outline" onClick={load}>Перевірити</button>
-          </>
-        )}
-      </div>
-      {msg && <p class="otest-msg" role="status">{msg}</p>}
-    </Row>
-  );
-}
