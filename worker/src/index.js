@@ -67,6 +67,9 @@ async function withAck(env, data) {
   // Кожне сповіщення — окремий ключ: спільний масив губив записи, коли кілька запусків писали його одночасно,
   // а підтвердження з телефона приходило в інший вузол Cloudflare раніше, ніж туди доходив новий запис (26.12).
   await env.KV.put(`pend:${d.ack}`, JSON.stringify({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url }), { expirationTtl: 3600 });
+  // Позначка «є що перевірити»: щохвилинний запуск читає лише її, а list робить тільки коли настав час.
+  // Без неї list ішов щохвилини (1440 на добу) і впирався в безкоштовний ліміт 1000 list на добу (27.12).
+  await env.KV.put('pendnext', String(Date.now() + 5 * 60e3), { expirationTtl: 7200 });
   return d;
 }
 
@@ -365,14 +368,21 @@ async function tgFallback(env, x) {
 
 // Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
 async function pendFallback(env) {
+  const next = Number(await env.KV.get('pendnext'));
+  if (!next || Date.now() < next) return;
   const { keys } = await env.KV.list({ prefix: 'pend:' });
+  let later = 0;
   for (const k of keys) {
     const x = await env.KV.get(k.name, 'json');
-    if (!x || Date.now() - x.t < 5 * 60e3) continue;
+    if (!x) continue;
+    if (Date.now() - x.t < 5 * 60e3) { later = later ? Math.min(later, x.t + 5 * 60e3) : x.t + 5 * 60e3; continue; }
     await env.KV.delete(k.name);
     if (await env.KV.get(`ack:${x.id}`)) continue;
     await tgFallback(env, x);
   }
+  // Ще є молодші за 5 хв — наступна перевірка в їхній час; інакше позначку прибираємо (нове сповіщення поставить її знову)
+  if (later) await env.KV.put('pendnext', String(later), { expirationTtl: 7200 });
+  else if (Number(await env.KV.get('pendnext')) === next) await env.KV.delete('pendnext');
 }
 
 async function sendLater(env) {
@@ -410,7 +420,8 @@ export async function tick(env, now = new Date()) {
     if (n.once) await env.KV.put(`once:${n.once}`, '1', { expirationTtl: 3 * 86400 });
   }
   const fbIds = paths.filter((p) => /^feedback\/[^/]+\.json$/.test(p)).map((p) => p.slice(9, -5));
-  await env.KV.put('seen-feedback', JSON.stringify(fbIds));
+  // Пишемо лише коли список змінився: безкоштовний ліміт — 1000 записів на добу
+  if (JSON.stringify(fbIds) !== JSON.stringify(seen)) await env.KV.put('seen-feedback', JSON.stringify(fbIds));
   await autoReview(env, ctx).catch((e) => console.warn('autoReview', e.message));
   await remindReview(env, ctx).catch((e) => console.warn('remindReview', e.message));
   await printNotice(env, ctx).catch((e) => console.warn('printNotice', e.message));
