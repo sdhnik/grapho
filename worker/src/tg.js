@@ -34,7 +34,7 @@ export async function botName(env) {
 export const getTeacher = (env) => env.KV.get('tg:teacher', 'json');
 
 export const getStudent = (env) => env.KV.get('tg:student', 'json');
-// role: '1' — викладач, 'test' — перевірка учнем, 'student' — власний чат учня для дубля сповіщень
+// role: '1' — викладач, 'test' — перевірка учнем, 'student' — власний чат учня для нагадувань
 export async function createInvite(env, test = false, role = null) {
   const code = newKey();
   const kind = role || (test ? 'test' : '1');
@@ -51,15 +51,15 @@ export async function handleUpdate(env, upd, onConnected, onTest) {
   const code = text.startsWith('/start') ? text.split(/\s+/)[1] : null;
   const inv = code && /^[A-Za-z0-9]{8,32}$/.test(code) ? await env.KV.get(`tginvite:${code}`) : null;
   if (inv === 'student') {
-    // Чат учня: сюди дублюються сповіщення, які не дійшли на телефон за 5 хв. Окремо від чату викладача.
+    // Чат учня: сюди приходять нагадування Γράφω (лише Telegram, 27.12). Окремо від чату викладача.
     await env.KV.delete(`tginvite:${code}`);
     await env.KV.put('tg:student', JSON.stringify({ chat_id: m.chat.id, at: new Date().toISOString() }));
-    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Готово! Якщо сповіщення Γράφω не дійде на телефон за 5 хвилин, я продублюю його тут.' });
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Готово! Нагадування Γράφω приходитимуть сюди.' });
     return;
   }
   const student = await getStudent(env);
   if (student && student.chat_id === m.chat.id) {
-    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Тут з’являтимуться сповіщення Γράφω, які не дійшли на телефон.' });
+    await tg(env, 'sendMessage', { chat_id: m.chat.id, text: 'Тут з’являються нагадування Γράφω.' });
     return;
   }
   if (inv === 'test') {

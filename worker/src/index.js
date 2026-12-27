@@ -1,7 +1,6 @@
 // Сервер Γράφω на Cloudflare: сповіщення на телефон (і далі — сторінка викладача).
 // Дані читає з приватного grapho-data токеном GRAPHO_DATA_TOKEN (секрет воркера).
 import { isWorkday, lockDay, workdayOnOrBefore } from './holidays.js';
-import { sendPush, vapidKeys } from './push.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, newKey, page, scaleFor } from './teacher.js';
 import { DEMO, createReview, editableField, getReview, needsReview, reviewPage, studentTitle } from './review.js';
@@ -42,22 +41,8 @@ async function authorized(req, env) {
   }
 }
 
-async function subscribers(env) {
-  const out = [];
-  let cursor;
-  do {
-    const page = await env.KV.list({ prefix: 'sub:', cursor });
-    for (const k of page.keys) {
-      const v = await env.KV.get(k.name, 'json');
-      if (v) out.push({ key: k.name, ...v });
-    }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return out;
-}
 
 // Надіслати всім пристроям, у яких увімкнено цей тип сповіщень.
-const APP = 'https://sdhnik.github.io/grapho/';
 // Журнал сповіщень учня (рішення 24.12): надіслано сервером → телефон підтвердив → дубль у Telegram.
 async function pushLogAdd(env, entry) {
   const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-59);
@@ -72,47 +57,33 @@ async function pushLogPatch(env, id, patch) {
   await env.KV.put('push:log', JSON.stringify(hist));
 }
 
-// Рішення учня 27.12: нагадування йдуть лише в Telegram (push на Android запізнювався).
-// Push лишається запасним: якщо Telegram учня не підключено або він не прийняв повідомлення.
+// Рішення учня 27.12: нагадування йдуть лише в Telegram, push прибрано повністю (на Android не спрацьовував).
 async function prefsFor(env) {
-  const p = await env.KV.get('prefs', 'json');
-  if (p) return p;
-  const subs = await subscribers(env);
-  return subs.find((s) => s.prefs)?.prefs || {};
+  return (await env.KV.get('prefs', 'json')) || {};
 }
 
 async function tgDeliver(env, student, x) {
   const esc = (v) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  return tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
-}
-
-async function pushAll(env, data, kind) {
-  const keys = await vapidKeys(env.KV);
-  let sent = 0;
-  const log = [];
-  for (const s of await subscribers(env)) {
-    if (kind && s.prefs && s.prefs[kind] === false) continue;
-    const st = await sendPush(s.sub, data, keys).catch(() => 0);
-    if (st === 404 || st === 410) await env.KV.delete(s.key);
-    else if (st >= 200 && st < 300) sent++;
-    log.push({ dev: s.key.slice(4, 12), st });
-  }
-  return { sent, log };
+  const body = { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}`, parse_mode: 'HTML' }; // без посилання: воно відкривало Chrome (рішення учня 27.12)
+  const once = () => tg(env, 'sendMessage', body).then(() => null, (e) => String(e.message || e).slice(0, 200));
+  // Одна повторна спроба через 3 с (збій мережі чи Telegram)
+  const err = await once();
+  if (!err) return null;
+  await new Promise((r) => setTimeout(r, 3000));
+  return once();
 }
 
 async function broadcast(env, kind, data, extra = {}) {
-  if ((await prefsFor(env))[kind] === false) return 0;
-  const entry = { id: newKey(), at: new Date().toISOString(), title: data.title, body: data.body || null, ...extra };
+  if (kind && (await prefsFor(env))[kind] === false) return 0;
+  const entry = { id: newKey(), at: new Date().toISOString(), title: data.title, body: data.body || null, channel: 'tg', ...extra };
   const student = hasBot(env) ? await getStudent(env) : null;
-  if (student) {
+  if (!student) Object.assign(entry, { tg: false, tgOk: false });
+  else {
     const err = await tgDeliver(env, student, data);
-    Object.assign(entry, { channel: 'tg', tgAt: new Date().toISOString(), tgOk: !err }, err ? { tgError: err } : {});
-    if (err) Object.assign(entry, await pushAll(env, data, kind).then((r) => ({ log: r.log, fallback: 'push' })));
-  } else {
-    Object.assign(entry, { tg: false }, await pushAll(env, data, kind).then((r) => ({ log: r.log })));
+    Object.assign(entry, { tgAt: new Date().toISOString(), tgOk: !err }, err ? { tgError: err } : {});
   }
   await pushLogAdd(env, entry);
-  return entry.tgOk || entry.log?.some((l) => l.st >= 200 && l.st < 300) ? 1 : 0;
+  return entry.tgOk ? 1 : 0;
 }
 
 // Запис JSON у grapho-data (створює або оновлює файл).
@@ -388,15 +359,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     if (url.pathname === '/health') return json(req, { ok: true, version: 3, data: !!env.GRAPHO_DATA_TOKEN, bot: hasBot(env) });
-    if (url.pathname === '/vapid') return json(req, { key: (await vapidKeys(env.KV)).pub });
 
-    if (url.pathname === '/subscribe' && req.method === 'POST') {
-      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
-      const b = await req.json();
-      if (!b.device || !b.sub?.endpoint || !b.sub?.keys) return json(req, { error: 'bad' }, 400);
-      await env.KV.put(`sub:${b.device}`, JSON.stringify({ sub: b.sub, prefs: b.prefs || {}, at: new Date().toISOString() }));
-      return json(req, { ok: true });
-    }
     if (url.pathname === '/unsubscribe' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       const b = await req.json();

@@ -1,12 +1,10 @@
-// Сповіщення на телефоні через сервер Γράφω на Cloudflare (worker/).
-import { DEVICE, getGh, isPhone } from './gh.js';
-import { local } from './hooks.js';
+// Сервер Γράφω на Cloudflare (worker/): нагадування в Telegram, викладач, журнал доставки.
+import { DEVICE, getGh } from './gh.js';
+import { local, setLocal } from './hooks.js';
 
 // Адреса воркера; порожня, поки сервер не розгорнуто.
 export const WORKER = typeof __WORKER__ !== 'undefined' ? __WORKER__ : '';
-export const pushReady = () => !!WORKER && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
-
-const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+export const pushReady = () => !!WORKER;
 
 async function call(path, body) {
   const r = await fetch(WORKER + path, {
@@ -18,18 +16,17 @@ async function call(path, body) {
   return r.json();
 }
 
-// Підписати цей телефон (або оновити вибір нагадувань). Мовчки нічого не робить на ПК і без дозволу.
-export async function syncPush() {
-  if (!pushReady() || !isPhone() || Notification.permission !== 'granted' || !getGh().token) return false;
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    const { key } = await call('/vapid');
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
-  }
-  const prefs = local('reminders', { write: true, cards: true, feedback: true });
-  await call('/subscribe', { device: DEVICE, sub: sub.toJSON(), prefs });
-  return true;
+// Push прибрано (рішення учня 27.12, на Android не спрацьовував): переносимо вибір нагадувань на сервер
+// і знімаємо стару підписку з цього телефона. Раз на пристрій.
+export async function dropPush() {
+  if (!pushReady() || !getGh().token || local('pushDropped', false)) return;
+  await call('/prefs', { prefs: local('reminders', { write: true, cards: true, feedback: true }) });
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.ready : null;
+    const sub = reg && 'pushManager' in reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) { await sub.unsubscribe(); await call('/unsubscribe', { device: DEVICE }); }
+  } catch {}
+  setLocal('pushDropped', true);
 }
 
 export const testPush = (samples) => call('/test', { device: DEVICE, samples });

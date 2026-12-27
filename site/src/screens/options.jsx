@@ -7,7 +7,7 @@ import { data, profile, refresh, tasks, textFor } from '../data.js';
 import { DAY_MAX } from '../cards.js';
 import { flush, queued, queueState } from '../queue.js';
 import { isoDate, schedule, setSchedule } from '../schedule.js';
-import { pushLog, pushReady, savePrefs, tgMe, tgMeForget, tgMeLink, syncPush, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
+import { pushLog, pushReady, savePrefs, tgMe, tgMeForget, tgMeLink, testPush, tgForget, tgInvite, tgSend, tgStatus, tgTestInvite } from '../push.js';
 import { PhoneQr, Gender, saveProfile } from './firstrun.jsx';
 import { legacyRemind, pushItem, shortState, teacherItem } from '../delivery.js';
 
@@ -159,7 +159,6 @@ function Reminders() {
     setLocal('reminders', next);
     force((x) => x + 1);
     savePrefs(next).catch(() => setMsg('Не вдалося зберегти вибір на сервері. Спробуйте ще раз пізніше.'));
-    syncPush().catch(() => {});
   };
   async function test() {
     setMsg('Надсилаю…');
