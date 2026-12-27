@@ -58,21 +58,6 @@ async function subscribers(env) {
 
 // Надіслати всім пристроям, у яких увімкнено цей тип сповіщень.
 const APP = 'https://sdhnik.github.io/grapho/';
-// Дубль у Telegram учня, якщо телефон не підтвердить отримання за 5 хв (рішення учня 24.12)
-async function withAck(env, data) {
-  // ack-номер є завжди (для журналу «телефон підтвердив»); у чергу дубля — лише якщо підключено Telegram учня
-  const d = { ...data, ack: newKey() };
-  const student = hasBot(env) ? await getStudent(env) : null;
-  if (!student) return { ...d, noTg: true };
-  // Кожне сповіщення — окремий ключ: спільний масив губив записи, коли кілька запусків писали його одночасно,
-  // а підтвердження з телефона приходило в інший вузол Cloudflare раніше, ніж туди доходив новий запис (26.12).
-  await env.KV.put(`pend:${d.ack}`, JSON.stringify({ id: d.ack, t: Date.now(), title: d.title, body: d.body, url: d.url }), { expirationTtl: 3600 });
-  // Позначка «є що перевірити»: щохвилинний запуск читає лише її, а list робить тільки коли настав час.
-  // Без неї list ішов щохвилини (1440 на добу) і впирався в безкоштовний ліміт 1000 list на добу (27.12).
-  await env.KV.put('pendnext', String(Date.now() + 5 * 60e3), { expirationTtl: 7200 });
-  return d;
-}
-
 // Журнал сповіщень учня (рішення 24.12): надіслано сервером → телефон підтвердив → дубль у Telegram.
 async function pushLogAdd(env, entry) {
   const hist = ((await env.KV.get('push:log', 'json')) || []).slice(-59);
@@ -87,26 +72,47 @@ async function pushLogPatch(env, id, patch) {
   await env.KV.put('push:log', JSON.stringify(hist));
 }
 
-async function broadcast(env, kind, data) {
+// Рішення учня 27.12: нагадування йдуть лише в Telegram (push на Android запізнювався).
+// Push лишається запасним: якщо Telegram учня не підключено або він не прийняв повідомлення.
+async function prefsFor(env) {
+  const p = await env.KV.get('prefs', 'json');
+  if (p) return p;
+  const subs = await subscribers(env);
+  return subs.find((s) => s.prefs)?.prefs || {};
+}
+
+async function tgDeliver(env, student, x) {
+  const esc = (v) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  return tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
+}
+
+async function pushAll(env, data, kind) {
   const keys = await vapidKeys(env.KV);
   let sent = 0;
   const log = [];
-  data = await withAck(env, data);
   for (const s of await subscribers(env)) {
-    if (s.prefs && s.prefs[kind] === false) continue;
+    if (kind && s.prefs && s.prefs[kind] === false) continue;
     const st = await sendPush(s.sub, data, keys).catch(() => 0);
     if (st === 404 || st === 410) await env.KV.delete(s.key);
     else if (st >= 200 && st < 300) sent++;
     log.push({ dev: s.key.slice(4, 12), st });
   }
-  // Журнал останніх сповіщень: коли сервер справді надіслав і що відповів сервіс сповіщень
-  await pushLogAdd(env, { id: data.ack, at: new Date().toISOString(), title: data.title, body: data.body || null, tg: !data.noTg, log });
-  // Сервіс сповіщень не прийняв жодного — дубль у Telegram одразу, без 5 хв очікування
-  if (!sent && !data.noTg) {
-    await env.KV.delete(`pend:${data.ack}`);
-    await tgFallback(env, { id: data.ack, title: data.title, body: data.body, url: data.url });
+  return { sent, log };
+}
+
+async function broadcast(env, kind, data, extra = {}) {
+  if ((await prefsFor(env))[kind] === false) return 0;
+  const entry = { id: newKey(), at: new Date().toISOString(), title: data.title, body: data.body || null, ...extra };
+  const student = hasBot(env) ? await getStudent(env) : null;
+  if (student) {
+    const err = await tgDeliver(env, student, data);
+    Object.assign(entry, { channel: 'tg', tgAt: new Date().toISOString(), tgOk: !err }, err ? { tgError: err } : {});
+    if (err) Object.assign(entry, await pushAll(env, data, kind).then((r) => ({ log: r.log, fallback: 'push' })));
+  } else {
+    Object.assign(entry, { tg: false }, await pushAll(env, data, kind).then((r) => ({ log: r.log })));
   }
-  return sent;
+  await pushLogAdd(env, entry);
+  return entry.tgOk || entry.log?.some((l) => l.st >= 200 && l.st < 300) ? 1 : 0;
 }
 
 // Запис JSON у grapho-data (створює або оновлює файл).
@@ -357,57 +363,6 @@ export async function printNotice(env, ctx) {
   return need.length;
 }
 
-// Дубль сповіщення в Telegram учня з позначкою в журналі.
-async function tgFallback(env, x) {
-  const student = await getStudent(env);
-  if (!student) return;
-  const esc = (v) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  const err = await tg(env, 'sendMessage', { chat_id: student.chat_id, text: `🔔 <b>${esc(x.title)}</b>\n${esc(x.body)}\n\n${esc(APP + (x.url || '#/'))}`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).then(() => null, (e) => String(e.message || e).slice(0, 200));
-  await pushLogPatch(env, x.id, err ? { tgAt: new Date().toISOString(), tgOk: false, tgError: err } : { tgAt: new Date().toISOString(), tgOk: true });
-}
-
-// Щохвилини: непідтверджені сповіщення старші за 5 хв → у Telegram учня.
-async function pendFallback(env) {
-  const next = Number(await env.KV.get('pendnext'));
-  if (!next || Date.now() < next) return;
-  const { keys } = await env.KV.list({ prefix: 'pend:' });
-  let later = 0;
-  for (const k of keys) {
-    const x = await env.KV.get(k.name, 'json');
-    if (!x) continue;
-    if (Date.now() - x.t < 5 * 60e3) { later = later ? Math.min(later, x.t + 5 * 60e3) : x.t + 5 * 60e3; continue; }
-    await env.KV.delete(k.name);
-    if (await env.KV.get(`ack:${x.id}`)) continue;
-    await tgFallback(env, x);
-  }
-  // Ще є молодші за 5 хв — наступна перевірка в їхній час; інакше позначку прибираємо (нове сповіщення поставить її знову)
-  if (later) await env.KV.put('pendnext', String(later), { expirationTtl: 7200 });
-  else if (Number(await env.KV.get('pendnext')) === next) await env.KV.delete('pendnext');
-}
-
-async function sendLater(env) {
-  const p = await env.KV.get('pushlater', 'json');
-  if (!p || p.due > Date.now()) return;
-  await env.KV.delete('pushlater');
-  const s = await env.KV.get(`sub:${p.device}`, 'json');
-  if (!s) return;
-  const keys = await vapidKeys(env.KV);
-  for (const [i, x] of p.list.entries()) {
-    const d = await withAck(env, { ...x, tag: `later-${i}` });
-    const st = await sendPush(s.sub, d, keys).catch(() => 0);
-    await pushLogAdd(env, { id: d.ack, at: new Date().toISOString(), title: d.title, body: d.body || null, tg: !d.noTg, test: true, log: [{ dev: p.device.slice(0, 8), st }] });
-  }
-}
-
-async function dataCtx(env, now = new Date()) {
-  const tree = await gh(env, '/git/trees/main?recursive=1');
-  const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
-  const read = (p) => (paths.includes(p) ? readFile(env, p).catch(() => null) : null);
-  const taskPaths = paths.filter((p) => /^tasks\/[^/]+\.json$/.test(p));
-  const tasks = Object.fromEntries(await Promise.all(taskPaths.map(async (p) => [p.slice(6, -5), await read(p)])));
-  return { paths, read, tasks, program: await read('program.json'), profile: await read('state/profile.json'), now };
-}
-
 // Раз на 15 хв: відгук готовий, час писати.
 export async function tick(env, now = new Date()) {
   const ctx = await dataCtx(env, now);
@@ -448,16 +403,8 @@ export default {
       await env.KV.delete(`sub:${b.device}`);
       return json(req, { ok: true });
     }
-    if (url.pathname === '/ack' && req.method === 'POST') {
-      // Телефон підтверджує отримання (з service worker; id випадковий і живе до години)
-      const b = await req.json().catch(() => ({}));
-      if (!b.id || !/^[A-Za-z0-9]{8,32}$/.test(b.id)) return json(req, { ok: false }, 400);
-      // Окремий ключ: запис у журналі в цьому вузлі може бути ще не видно, а ключ точно дійде до перевірки через 5 хв
-      const at = new Date().toISOString();
-      await env.KV.put(`ack:${b.id}`, at, { expirationTtl: 2 * 86400 });
-      await pushLogPatch(env, b.id, { ackAt: at });
-      return json(req, { ok: true });
-    }
+    // Підтвердження з телефона більше не потрібні (лише Telegram, 27.12); старий service worker ще може їх слати
+    if (url.pathname === '/ack' && req.method === 'POST') return json(req, { ok: true });
     if (url.pathname === '/tg/me') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       if (req.method === 'DELETE') { await env.KV.delete('tg:student'); return json(req, { ok: true }); }
@@ -466,34 +413,35 @@ export default {
     }
     if (url.pathname === '/push/log') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
-      const log = (await env.KV.get('push:log', 'json')) || [];
-      for (const e of log) if (e.id && !e.ackAt && Date.now() - new Date(e.at) < 2 * 86400e3) e.ackAt = (await env.KV.get(`ack:${e.id}`)) || undefined;
+      // Рішення учня 27.12: лише Telegram; старі записи про push прибираємо з журналу
+      const all = (await env.KV.get('push:log', 'json')) || [];
+      const log = all.filter((e) => e.channel === 'tg');
+      if (log.length !== all.length) await env.KV.put('push:log', JSON.stringify(log));
       return json(req, { log });
+    }
+    if (url.pathname === '/prefs' && req.method === 'POST') {
+      if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const p = Object.fromEntries(['write', 'cards', 'feedback'].map((k) => [k, b.prefs?.[k] !== false]));
+      await env.KV.put('prefs', JSON.stringify(p));
+      return json(req, { ok: true });
     }
     if (url.pathname === '/test' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       const b = await req.json();
-      const s = await env.KV.get(`sub:${b.device}`, 'json');
-      if (!s) return json(req, { error: 'no-sub' }, 404);
-      // Пробні сповіщення з тими самими заголовками, що й справжні («Час писати», «Відгук готовий»).
+      // Пробні нагадування з тими самими заголовками, що й справжні; ідуть тим самим шляхом (Telegram, запасний push)
       const ALLOWED = ['Час писати', 'Відгук готовий', 'Оцінка викладача'];
       const list = (Array.isArray(b.samples) ? b.samples : [])
         .filter((x) => x && ALLOWED.includes(x.title))
         .slice(0, 3)
         .map((x) => ({ title: x.title, body: String(x.body || '').slice(0, 120), url: /^#\/[\w/.%-]*$/.test(x.url || '') ? x.url : '#/' }));
-      if (!list.length) list.push({ title: 'Γράφω', body: 'Сповіщення працюють.', url: '#/options' });
-      // Відкладене пробне: щоб перевірити доставку, коли застосунок закритий і телефон спить
-      if (b.delay) {
-        await env.KV.put('pushlater', JSON.stringify({ device: b.device, due: Date.now() + 120000, list: list.slice(0, 1) }), { expirationTtl: 3600 });
-        return json(req, { status: 202, later: true });
-      }
-      const keys = await vapidKeys(env.KV);
-      let st = 0;
+      if (!list.length) list.push({ title: 'Γράφω', body: 'Нагадування працюють.', url: '#/options' });
+      let ok = 0;
       for (const [i, x] of list.entries()) {
-        if (i) await new Promise((r) => setTimeout(r, 1500));
-        st = await sendPush(s.sub, { ...x, tag: `test-${i}` }, keys);
+        if (i) await new Promise((r) => setTimeout(r, 1000));
+        ok += await broadcast(env, null, { ...x, tag: `test-${i}` }, { test: true });
       }
-      return json(req, { status: st, sent: list.length });
+      return json(req, { status: ok === list.length ? 200 : 502, sent: ok });
     }
     if (url.pathname === '/share' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
@@ -559,8 +507,6 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(sendLater(env));
-    ctx.waitUntil(pendFallback(env));
     const d = new Date(event.scheduledTime || Date.now());
     if (!env.GRAPHO_DATA_TOKEN || d.getUTCMinutes() % 15 || d.getUTCHours() < 6 || d.getUTCHours() > 20) return;
     ctx.waitUntil(tick(env));

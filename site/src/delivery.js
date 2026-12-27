@@ -2,7 +2,6 @@
 // Чисті функції: статус кожного запису, кроки, підсумок за 7 днів, групи за датами.
 import { plural } from './plural.js';
 
-const WAIT_MS = 6 * 60e3; // дубль у Telegram іде через 5 хв, ще хвилина на cron
 const DAY_MS = 86400e3;
 const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
 
@@ -13,36 +12,24 @@ const day = (iso) => (iso ? `${+iso.slice(8, 10)}.${iso.slice(5, 7)}` : '');
 const PUSH_ICON = { 'Час писати': 'bell', 'Відгук готовий': 'doc', 'Картки на сьогодні': 'cards', 'Оцінка викладача': 'star' };
 const BLOCKED = /blocked|chat not found|deactivated|kicked|forbidden/i;
 
-// Сповіщення мені: сервер → телефон підтвердив → дубль у Telegram
-export function pushItem(x, now = Date.now(), linked = false) {
-  const accepted = !x.log || x.log.some((l) => l.st >= 200 && l.st < 300);
-  const age = now - new Date(x.at);
-  let status;
-  if (!accepted) status = 'fail';
-  else if (!x.id || x.ackAt) status = x.tgAt && x.tgOk ? 'via' : 'ok';
-  else if (x.tgAt && x.tgOk) status = 'via';
-  else if (age < WAIT_MS && !x.tgAt) status = 'wait';
-  else status = 'fail';
-  const steps = [];
-  if (!accepted) steps.push(['fail', 'Сервер', '—', 'сервіс сповіщень не прийняв']);
-  else {
-    steps.push(['ok', 'Сервер надіслав', hm(x.at)]);
-    if (x.ackAt) steps.push(['ok', 'Телефон', hm(x.ackAt)]);
-    else if (status === 'wait') steps.push(['skip', 'Телефон', '…', 'чекаю підтвердження']);
-    else if (x.id) steps.push(['fail', 'Телефон', '—', x.tgAt ? 'не підтвердив за 5 хв' : 'не підтвердив']);
-    if (x.tgAt) steps.push(x.tgOk ? ['via', 'Дубль у Telegram', hm(x.tgAt)] : ['fail', 'Telegram', '—', 'не надіслано']);
-    else if (status === 'fail' && x.tg === false) steps.push(['fail', 'Telegram', '—', 'не підключено']);
-  }
+// Нагадування мені (рішення учня 27.12: лише Telegram): сервер → Telegram прийняв.
+// Якщо Telegram не прийняв, сервер пробує запасний push.
+export function pushItem(x) {
+  const pushOk = (x.log || []).some((l) => l.st >= 200 && l.st < 300);
+  const status = x.tgOk ? 'ok' : 'fail';
+  const steps = [['ok', 'Сервер надіслав', hm(x.at)]];
+  if (x.tg === false) steps.push(['fail', 'Telegram', '—', 'не підключено']);
+  else steps.push(x.tgOk ? ['ok', 'Telegram прийняв', hm(x.tgAt || x.at)] : ['fail', 'Telegram', '—', 'не прийняв']);
+  if (x.log?.length) steps.push(pushOk ? ['via', 'Запасне сповіщення на телефон', hm(x.at)] : ['fail', 'Запасне сповіщення', '—', 'не прийнято']);
   const meta = [];
-  if (status === 'via' && !x.ackAt) meta.push(['Причина', 'телефон притримав сповіщення (економія батареї)']);
-  if (x.tgAt && !x.tgOk && x.tgError) meta.push(['Причина', `Telegram: ${x.tgError}`]);
-  const alert = status === 'fail' && accepted && x.tg === false && !linked ? { text: 'Застрягло на телефоні. Підключіть Telegram, щоб отримувати дубль.', action: 'Підключити', kind: 'tg-me' } : null;
+  if (x.tgError) meta.push(['Причина', `Telegram: ${x.tgError}`]);
+  const alert = x.tg === false ? { text: 'Telegram не підключено, нагадування не приходять.', action: 'Підключити', kind: 'tg-me' } : null;
   const test = !!x.test;
   return {
     key: x.id || x.at,
     at: x.at,
     icon: test ? 'bell' : PUSH_ICON[x.title] || 'bell',
-    title: test ? 'Пробне сповіщення' : x.title,
+    title: test ? 'Пробне нагадування' : x.title,
     sub: [hm(x.at), test ? x.title : x.body].filter(Boolean).join(' · '),
     status,
     steps,
@@ -78,7 +65,7 @@ export function teacherItem(x) {
   };
 }
 
-export const ME_FILTERS = [['all', 'Усі'], ['ok', 'Дійшло'], ['via', 'Через Telegram'], ['fail', 'Не дійшло']];
+export const ME_FILTERS = [['all', 'Усі'], ['ok', 'Дійшло'], ['fail', 'Не дійшло']];
 export const T_FILTERS = [['all', 'Усі'], ['ok', 'Дійшло'], ['fail', 'Помилка']];
 export const TAG = { ok: 'Дійшло', via: 'Через Telegram', fail: 'Не дійшло', wait: 'Чекаю', unknown: 'Невідомо' };
 
@@ -95,11 +82,10 @@ export function summary(items, who, now = Date.now()) {
   const n = week.length;
   const unk = items.filter((i) => now - new Date(i.at) < 7 * DAY_MS && i.status === 'unknown').length;
   if (!n && unk) return { ok: null, big: 'Підтверджених записів немає', line: `за 7 днів · ${unk} без відповіді Telegram` };
-  if (!n) return { ok: null, big: who === 'me' ? 'За 7 днів сповіщень не було' : 'За 7 днів повідомлень не було', line: 'журнал ведеться з 24.12' };
+  if (!n) return { ok: null, big: who === 'me' ? 'За 7 днів нагадувань не було' : 'За 7 днів повідомлень не було', line: 'журнал ведеться з 24.12' };
   if (who === 'me') {
-    if (c.ok === n) return { ok: true, big: 'Усе дійшло одразу', line: `за 7 днів · ${n} ${plural(n, 'сповіщення', 'сповіщення', 'сповіщень')}` };
-    const line = ['за 7 днів', c.via && `${c.via} через Telegram`, c.fail && `${c.fail} не дійшло`].filter(Boolean).join(' · ');
-    return { ok: false, big: `Дійшло ${c.ok} з ${n} одразу`, line };
+    if (c.ok === n) return { ok: true, big: 'Усе дійшло', line: `за 7 днів · ${n} ${plural(n, 'нагадування', 'нагадування', 'нагадувань')} у Telegram` };
+    return { ok: false, big: `Дійшло ${c.ok} з ${n}`, line: `за 7 днів · ${c.fail} не прийняв Telegram` };
   }
   if (c.ok === n) return { ok: true, big: 'Усе дійшло', line: `за 7 днів · ${n} ${plural(n, 'повідомлення', 'повідомлення', 'повідомлень')}` };
   return { ok: false, big: `Дійшло ${c.ok} з ${n}`, line: `за 7 днів · ${c.fail} ${plural(c.fail, 'помилка', 'помилки', 'помилок')} Telegram` };

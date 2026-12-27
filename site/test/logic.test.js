@@ -549,17 +549,15 @@ describe('журнал доставки', () => {
   const now = new Date('2026-12-24T12:00:00').getTime();
   const at = (h, m = 0, d = 24) => new Date(`2026-12-${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString();
   const ok = [{ st: 201 }];
-  it('статус сповіщення: дійшло, через Telegram, не дійшло, чекаю', () => {
-    expect(pushItem({ id: 'a', at: at(11), log: ok, ackAt: at(11, 1) }, now).status).toBe('ok');
-    const via = pushItem({ id: 'b', at: at(11), log: ok, tg: true, tgAt: at(11, 6), tgOk: true }, now);
-    expect(via.status).toBe('via');
-    expect(via.meta[0][0]).toBe('Причина');
-    const fail = pushItem({ id: 'c', at: at(10), log: ok, tg: false }, now);
+  it('статус нагадування в Telegram: дійшло, не дійшло, запасний push', () => {
+    expect(pushItem({ id: 'a', at: at(11), channel: 'tg', tgAt: at(11), tgOk: true }).status).toBe('ok');
+    const fail = pushItem({ id: 'b', at: at(11), channel: 'tg', tgAt: at(11), tgOk: false, tgError: 'Forbidden', log: ok });
     expect(fail.status).toBe('fail');
-    expect(fail.alert.action).toBe('Підключити');
-    expect(pushItem({ id: 'c', at: at(10), log: ok, tg: false }, now, true).alert).toBe(null);
-    expect(pushItem({ id: 'd', at: at(11, 58), log: ok, tg: true }, now).status).toBe('wait');
-    expect(pushItem({ id: 'e', at: at(11), log: [{ st: 410 }] }, now).status).toBe('fail');
+    expect(fail.meta[0][1]).toBe('Telegram: Forbidden');
+    expect(fail.steps.map((x) => x[0])).toEqual(['ok', 'fail', 'via']);
+    const nolink = pushItem({ id: 'c', at: at(10), tg: false, log: ok });
+    expect(nolink.status).toBe('fail');
+    expect(nolink.alert.action).toBe('Підключити');
   });
   it('повідомлення викладачці й підказка про заблокованого бота', () => {
     const t = teacherItem({ at: at(12), kind: 'grade', items: [{ date: '2026-12-24', kind: 'copy', title: 'Перепиши: мій день' }], ok: false, error: 'Forbidden: bot was blocked by the user' });
@@ -572,12 +570,12 @@ describe('журнал доставки', () => {
   });
   it('підсумок, групи й короткий стан', () => {
     const items = [
-      pushItem({ id: 'a', at: at(11), log: ok, ackAt: at(11, 1), title: 'Відгук готовий' }, now),
-      pushItem({ id: 'b', at: at(10), log: ok, tg: true, tgAt: at(10, 6), tgOk: true }, now),
-      pushItem({ id: 'c', at: at(19, 0, 23), log: ok, tg: false }, now),
-      pushItem({ id: 'd', at: at(19, 0, 10), log: ok, ackAt: at(19, 0, 10) }, now),
+      pushItem({ id: 'a', at: at(11), channel: 'tg', tgOk: true, title: 'Відгук готовий' }),
+      pushItem({ id: 'b', at: at(10), channel: 'tg', tgOk: true }),
+      pushItem({ id: 'c', at: at(19, 0, 23), channel: 'tg', tgOk: false }),
+      pushItem({ id: 'd', at: at(19, 0, 10), channel: 'tg', tgOk: true }),
     ];
-    expect(summary(items, 'me', now)).toEqual({ ok: false, big: 'Дійшло 1 з 3 одразу', line: 'за 7 днів · 1 через Telegram · 1 не дійшло' });
+    expect(summary(items, 'me', now)).toEqual({ ok: false, big: 'Дійшло 2 з 3', line: 'за 7 днів · 1 не прийняв Telegram' });
     const g = groups(items, now);
     expect(g.recent.map((x) => x.date)).toEqual(['24.12', '23.12']);
     expect(g.recent[0].today).toBe(true);
