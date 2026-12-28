@@ -49,7 +49,9 @@ export function flush() {
   running = (async () => {
     await null;
     try {
-      for (const it of [...items]) {
+      // while, а не копія списку: запис, доданий під час надсилання (бланк Б симуляції), іде одразу за попереднім
+      while (items.length) {
+        const it = items[0];
         if (!navigator.onLine) throw Object.assign(new Error('Немає інтернету'), { kind: 'net' });
         const files = [];
         for (let i = 0; i < (it.pages || []).length; i++) {

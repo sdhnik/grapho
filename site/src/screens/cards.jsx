@@ -8,7 +8,7 @@ import { allFeedback, cardLogs, cardsArchive, cardsNew, feedbackFor, taskById } 
 import { DEVICE } from '../gh.js';
 import { putOut } from '../outbox.js';
 import { accentVariants } from '../fixcheck.js';
-import { DAY_MAX, NEW_FORMULAS, STEPS, cardSeconds, cardStatus, dayLimit, judge, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, upcoming } from '../cards.js';
+import { DAY_MAX, NEW_FORMULAS, STEPS, cardSeconds, cardStatus, dayLimit, judge, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, tomorrowCount, upcoming } from '../cards.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
 const DAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -99,7 +99,7 @@ export function Cards() {
   const days = streak(answers, today);
   const fresh = mine.filter((c) => !st[c.id]).slice(-3).reverse();
   const up = upcoming(cards, st, today, 5);
-  const tomorrow = Math.min(DAY_MAX, (up[1]?.n || 0) + session.later); // разом із тими, що сьогодні не вмістилися
+  const tomorrow = tomorrowCount(up, session.later, perDay(answers));
   const doneToday = answers.some((a) => iso(new Date(a.at)) === today);
   const freshMine = session.fresh.filter((c) => c.deck === 'mine').length;
   return (
@@ -331,7 +331,7 @@ export function CardsDone() {
   const { cards, answers, st, today, session } = deckState();
   const days = streak(answers, today);
   const up = upcoming(cards, st, today, 8);
-  const tomorrow = Math.min(DAY_MAX, (up[1]?.n || 0) + session.later);
+  const tomorrow = tomorrowCount(up, session.later, perDay(answers));
   const later = up.slice(2).find((u) => u.n > 0);
   const DAYF = ['у неділю', 'у понеділок', 'у вівторок', 'у середу', 'у четвер', 'у пʼятницю', 'у суботу'];
   const sec = last?.seconds || 0;

@@ -135,6 +135,9 @@ export function upcoming(cards, st, today, days = 5) {
   });
 }
 
+// Скільки карток покаже завтрашня сесія: ті, що на завтра, і ті, що сьогодні не вмістилися, але не більше денної межі.
+export const tomorrowCount = (up, later, perDay = DAY_MAX) => Math.min(perDay, DAY_MAX, (up[1]?.n || 0) + later);
+
 // Серія: днів поспіль з картками, до сьогодні (або до вчора, якщо сьогодні ще не було).
 export function streak(answers, today) {
   const days = new Set(answers.map((a) => iso(new Date(a.at))));
