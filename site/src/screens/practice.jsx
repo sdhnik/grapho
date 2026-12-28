@@ -192,6 +192,8 @@ function ReadTiles() {
   );
 }
 
+const KIND_UK = { copy: 'переписати', accents: 'наголоси', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', letter: 'лист', letter_b: 'завдання Б', sim: 'симуляція' };
+
 // Погодження з викладачем: завдання, які ще чекають «Εγκρίνω», і посилання для викладача.
 function ReviewCard({ openTasks }) {
   const today = isoDate(new Date());
@@ -202,6 +204,7 @@ function ReviewCard({ openTasks }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(null);
   if (!all.length) return null;
   const ids = pending.map((t) => t.id);
   const fresh = link && ids.every((id) => link.ids.includes(id)) && new Date(link.exp) > new Date();
@@ -225,11 +228,35 @@ function ReviewCard({ openTasks }) {
         <Icon name={pending.length ? 'clock' : 'check'} size={20} />
         <div style={{ flex: '1' }}>
           <b>{pending.length ? `На погодженні у викладача: ${pending.length}` : 'Усі найближчі завдання погоджено'}</b>
-          <div class="rv-sub">{pending.length ? pending.map((t) => taskTitle(t)).join(' · ') : `${all.length} погоджено викладачем`}</div>
+          {!pending.length && <div class="rv-sub">{`${all.length} погоджено викладачем`}</div>}
           {pending.length > 0 && <div class="rv-sub">Якщо викладач не встигне, завдання відкриється у свій день з позначкою «ще не погоджено».</div>}
           {changes.length > 0 && <div class="rv-sub rv-ch">Викладач просить змінити: {changes.map((t) => taskTitle(t)).join(', ')}. Нова версія буде після перевірки.</div>}
         </div>
       </div>
+      {pending.length > 0 && (
+        // Акордеон (рішення учня 28.12): згорнутий — назва в один рядок і стрілка вправо, розгорнутий — уся назва, деталі й стрілка вгору
+        <div class="rv-list">
+          {pending.map((t) => {
+            const on = open === t.id;
+            const r = reviewFor(t.id);
+            return (
+              <div class={`rv-item${on ? ' open' : ''}`}>
+                <button class="rv-item-h" aria-expanded={on} onClick={() => setOpen(on ? null : t.id)}>
+                  <span class="rv-item-t">{taskTitle(t)}</span>
+                  <Icon name={on ? 'up' : 'chev'} size={18} width={2.2} />
+                </button>
+                {on && (
+                  <div class="rv-item-b">
+                    {t.date && <div><span>Дата</span>{fmtLong(new Date(`${t.date}T12:00:00`))}</div>}
+                    <div><span>Тип</span>{t.reading || t.rtype ? 'читання' : KIND_UK[t.kind] || t.kind}</div>
+                    <div><span>Стан</span>{r?.status === 'changes' ? 'викладач просить змінити' : r?.status === 'resubmitted' ? 'нова версія, чекає відповіді' : 'чекає відповіді'}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {pending.length > 0 && (fresh ? (
         <div class="rv-link">
           <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
