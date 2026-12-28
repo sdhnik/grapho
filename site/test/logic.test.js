@@ -817,3 +817,44 @@ describe('перевірка інтерфейсу 28.12', () => {
     expect(opensText({ kind: 'diagnostic', date: '2027-01-07' })).toContain('в четвер');
   });
 });
+
+import { counted, dictLines, dictReport, freshRun, heard, runOf } from '../src/dictation.js';
+import { greekVoice } from '../src/speech.js';
+import { asksHelp, levelOf } from '../src/levels.js';
+import { blankHref, weekBlanks } from '../src/status.js';
+describe('диктант', () => {
+  const t = { id: '2027-01-15-K', kind: 'dictation', daily: true, date: '2027-01-15', mode: 'hand', lines: [{ el: 'Μένω στη Λευκωσία.', uk: 'Я живу в Нікосії.' }, { el: 'Πίνω νερό.', uk: 'Я пʼю воду.' }] };
+  it('бланк не видає тексту диктанту', () => {
+    expect(blankHref(t)).toBe('#/blank');
+    expect(weekBlanks([t], new Date('2027-01-14T10:00:00'))).toEqual([]);
+  });
+  it('далі можна йти лише після прослуховування або перегляду саме цього речення', () => {
+    const r = freshRun(dictLines(t).length);
+    expect(heard(r)).toBe(false);
+    const a = counted(r, 'plays');
+    expect(heard(a)).toBe(true);
+    expect(heard({ ...a, i: 1 })).toBe(false);
+    expect(heard(counted({ ...a, i: 1 }, 'looks'))).toBe(true);
+  });
+  it('зберігає хід, а після зміни кількості речень починає спочатку', () => {
+    const r = { ...counted(freshRun(2), 'plays'), i: 1 };
+    expect(runOf(r, 2)).toEqual(r);
+    expect(runOf(r, 3)).toEqual(freshRun(3));
+    expect(runOf(null, 2)).toEqual(freshRun(2));
+  });
+  it('у text.json видно, слухав учень чи дивився', () => {
+    const p = counted(freshRun(2), 'plays');
+    expect(dictReport(p)).toEqual({ mode: 'audio', plays: [1, 0], looks: [0, 0] });
+    expect(dictReport(counted(freshRun(2), 'looks')).mode).toBe('look');
+    expect(dictReport(counted(p, 'looks')).mode).toBe('mixed');
+  });
+  it('це не самостійний текст: рівень С1, про допомогу не питаємо', () => {
+    expect(levelOf(t)).toBe(1);
+    expect(asksHelp(t)).toBe(false);
+  });
+  it('знаходить грецький голос за кодом мови', () => {
+    expect(greekVoice([{ lang: 'en-US' }, { lang: 'el_GR', name: 'G' }]).name).toBe('G');
+    expect(greekVoice([{ lang: 'el-GR', name: 'S' }]).name).toBe('S');
+    expect(greekVoice([{ lang: 'elx' }, { lang: 'en-US' }])).toBeNull();
+  });
+});

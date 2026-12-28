@@ -2,7 +2,7 @@
 // SimRead(+Desktop), SimResult(+Desktop). Як на іспиті: без перекладу й підказок, письмо тільки від руки, паузи немає.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons.jsx';
-import { local, navReplace, setLocal, useStore } from '../hooks.js';
+import { local, navReplace, setLocal, useStore, useWakeLock } from '../hooks.js';
 import { feedbackFor, readingTask, simById, simResults, sims, taskById, teacherFor } from '../data.js';
 import { enqueue } from '../queue.js';
 import { compress } from '../photo.js';
@@ -42,15 +42,6 @@ function useTick(on) {
     if (!on) return;
     const t = setInterval(() => set((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [on]);
-}
-// Екран не гасне під час відліку.
-function useWakeLock(on) {
-  useEffect(() => {
-    if (!on || !navigator.wakeLock) return;
-    let lock = null;
-    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {});
-    return () => lock?.release?.();
   }, [on]);
 }
 function beep() {

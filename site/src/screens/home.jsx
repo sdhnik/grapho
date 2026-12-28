@@ -5,6 +5,7 @@ import { local, useStore } from '../hooks.js';
 import { dailyToday, statusCtx } from '../ctx.js';
 import { drillResults, drills } from '../data.js';
 import { drillItems } from '../daily.js';
+import { isDictation } from '../dictation.js';
 import { levelOf, levelTag, LEVELS } from '../levels.js';
 import { takeEasy } from './drill.jsx';
 import { blankHref, canPrint, homeCard, opensText, sentAt, taskState } from '../status.js';
@@ -162,10 +163,10 @@ function TaskHero({ task, when, primary = true, locked = false }) {
       ) : (
       <div class="hero-actions">
       <a class={`btn${primary ? '' : ' secondary'}`} href={`#/write/${task.id}`}>{primary ? 'Почати' : 'Відкрити'}</a>
-      <div class="row2">
+      {!isDictation(task) && <div class="row2">
         <a class="btn outline" href={task.source_text ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
         <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
-      </div>
+      </div>}
       {today && <EasyButton />}
       </div>
       )}

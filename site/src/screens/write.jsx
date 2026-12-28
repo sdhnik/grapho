@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Header, SyncNote, taskMeta, taskTitle } from './ui.jsx';
+import { Header, SyncNote, plural, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { navReplace, useStore } from '../hooks.js';
 import { taskById } from '../data.js';
@@ -9,9 +9,11 @@ import { DEVICE, BUILD, isPhone } from '../gh.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref as blankLink, canPrint, isLocked, opensText, reviewOf, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
-import { local } from '../hooks.js';
+import { local, setLocal } from '../hooks.js';
 import { HandTimer, HelpSheet, stopTimer, timerSeconds } from './help.jsx';
 import { asksHelp, levelOf } from '../levels.js';
+import { dictLines, dictReport, isDictation } from '../dictation.js';
+import { Dictation, dictRun } from './dictation.jsx';
 
 // Бланк надруковано раніше, ніж викладач змінив завдання
 export const reprint = (t) => { const p = local('printed', {})[t.code || t.id]; return !!(t.edited_at && p && p < t.edited_at); };
@@ -27,7 +29,7 @@ export const shown = (t) =>
         ? stripAccents(t.source_text)
         : t.source_text;
 
-const LABEL = { copy: 'Текст для переписування', accents: 'Текст без наголосів', diagnostic: 'Текст-зразок', letter: 'Завдання', sentences: 'Підказки', message: 'Завдання', minitext: 'Завдання' };
+const LABEL = { copy: 'Текст для переписування', accents: 'Текст без наголосів', diagnostic: 'Текст-зразок', letter: 'Завдання', sentences: 'Підказки', message: 'Завдання', minitext: 'Завдання', dictation: 'Диктант' };
 const HINT = {
   copy: 'Перепиши текст від руки, літера в літеру, з усіма наголосами.',
   accents: 'Перепиши текст на бланку від руки й постав наголоси. У кожному слові з двох і більше складів наголос є завжди.',
@@ -36,6 +38,7 @@ const HINT = {
   sentences: 'Склади з підказок речення від руки на бланку: зміни форму слів, додай артиклі й прийменники. Потім сфотографуй.',
   message: 'Напиши повідомлення від руки на бланку й сфотографуй його.',
   minitext: 'Напиши короткий текст від руки на бланку й сфотографуй його.',
+  dictation: 'Усі речення пройдено. Сфотографуй аркуш із диктантом.',
 };
 
 export function Write({ id, q }) {
@@ -46,6 +49,7 @@ export function Write({ id, q }) {
   const [err, setErr] = useState(null);
   const [showTr, setShowTr] = useState(false);
   const [ask, setAsk] = useState(false);
+  const [, redraw] = useState(0); // диктант дійшов до фото
   const input = useRef();
   const started = useRef(new Date().toISOString());
 
@@ -92,6 +96,8 @@ export function Write({ id, q }) {
       </>
     );
 
+  const dict = isDictation(task) ? dictRun(task) : null;
+  if (dict && !dict.done) return <Dictation task={task} onDone={() => { scrollTo(0, 0); redraw((n) => n + 1); }} />;
   if (isTyped(task, q)) return task.kind === 'sentences' ? <TypeSentences task={task} /> : <TypeText task={task} />;
   const diag = task.kind === 'diagnostic';
   const blankHref = blankLink(task);
@@ -156,6 +162,7 @@ export function Write({ id, q }) {
           ...(timerSeconds(stopTimer(id)) != null ? { write_seconds: timerSeconds(stopTimer(id)) } : {}),
           ...(levelOf(task) != null ? { level: levelOf(task) } : {}),
           ...(help ? { help } : {}),
+          ...(dict ? { dictation: dictReport(dict) } : {}),
           submitted_at: now,
           device: DEVICE,
           app: BUILD,
@@ -180,11 +187,12 @@ export function Write({ id, q }) {
             <p class="lead">{task.instructions_uk || HINT[task.kind] || ''}</p>
             <div class="source-card">
             <div class="source-label">{LABEL[task.kind] || 'Текст'}</div>
-            <div class="source" lang="el">{shown(task)}</div>
+            {dict ? <p class="dict-after">{dictLines(task).length} {plural(dictLines(task).length, 'речення', 'речення', 'речень')}. Правильний текст побачиш у відгуку.</p> : <div class="source" lang="el">{shown(task)}</div>}
             <div class="chips">
               {task.kind === 'accents' && <span class="chip accent">{acc.count} наголосів</span>}
               {task.kind === 'accents' && acc.none.length > 0 && <span class="chip" lang="el">{acc.none.slice(0, 4).join(', ')} без наголосу</span>}
-              {task.translation_uk && (
+              {dict && <button class="chip" style={{ border: 0 }} onClick={() => { setLocal(`dict.${id}`, { ...dict, i: 0, done: false }); redraw((n) => n + 1); scrollTo(0, 0); }}><Icon name="sync" size={16} /> Послухати ще раз</button>}
+              {task.translation_uk && !dict && (
                 <button class="chip" style={{ border: 0 }} onClick={() => setShowTr(!showTr)} aria-expanded={showTr}>
                   <Icon name="translate" size={16} /> {showTr ? 'Сховати переклад' : 'Переклад'}
                 </button>
@@ -210,13 +218,20 @@ export function Write({ id, q }) {
                 <a class="btn sm" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={16} />Передрукувати</a>
               </div>
             )}
-            <HandTimer id={id} minutes={task.minutes || 15} stopped={pages.length > 0} />
+            {!dict && <HandTimer id={id} minutes={task.minutes || 15} stopped={pages.length > 0} />}
             <p class="panel-intro">{task.instructions_uk || HINT[task.kind] || ''}</p>
+            {dict ? (
+              <div class="steps">
+                <div class="s"><span class="num on"><Icon name="check" size={16} width={2.6} /></span><div><b>Напиши під диктовку</b><div class="d">Зроблено.</div></div></div>
+                <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span><div><b>Сфотографуй</b><div class="d">Увесь аркуш рівно, при денному світлі.</div></div></div>
+              </div>
+            ) : (
             <div class="steps">
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '2'}</span>{task.kind === 'sentences' ? (<div><b>Склади речення від руки</b><div class="d">Пиши номер перед кожним реченням. Зміни форму слів, додай артиклі й прийменники.</div></div>) : ['message', 'minitext'].includes(task.kind) ? (<div><b>Напиши від руки</b><div class="d">{task.words_range ? `${task.words_range[0]}–${task.words_range[1]} слів. ` : ''}Відповідай на всі пункти завдання.</div></div>) : task.kind === 'letter' ? (<div><b>Напиши лист від руки</b><div class="d">{task.words_range ? `${task.words_range[0]}–${task.words_range[1]} слів. ` : ''}Спершу розкажи вголос і накидай слова, потім пиши олівцем до кінця.</div></div>) : (<div><b>{task.kind === 'accents' ? 'Перепиши з наголосами' : 'Перепиши від руки'}</b><div class="d">Без поспіху й без таймера. Пиши кожне слово повністю{task.kind === 'accents' ? ' й одразу став наголос' : ', літера в літеру'}.</div></div>)}</div>
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '3'}</span><div><b>Сфотографуй</b><div class="d">Увесь аркуш рівно, при денному світлі. Можна кілька сторінок.</div></div></div>
             </div>
+            )}
             {pages.length > 0 && (
               <div class="thumbs">
                 {pages.map((p, i) => (
@@ -239,7 +254,7 @@ export function Write({ id, q }) {
                 </>
               ) : (
                 <>
-                  <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} /><span class="ph">Бланк</span><span class="pc">Роздрукувати бланк</span></a>
+                  {!dict && <a class="btn secondary" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} /><span class="ph">Бланк</span><span class="pc">Роздрукувати бланк</span></a>}
                   <button class="btn" onClick={() => input.current.click()} disabled={busy}><Icon name="camera" size={18} />{busy ? 'Обробляю…' : 'Фото рукопису'}</button>
                 </>
               )}

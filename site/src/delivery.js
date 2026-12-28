@@ -40,7 +40,7 @@ export function pushItem(x) {
 
 const T_KIND = { review: 'Погодження', remind: 'Нагадування', grade: 'Оцінка' };
 const T_ICON = { review: 'approve', remind: 'clock', grade: 'star' };
-const TASK_KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', tf: 'читання', choice: 'читання', match: 'читання', gaps: 'читання', sim: 'симуляція' };
+const TASK_KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', dictation: 'диктант', tf: 'читання', choice: 'читання', match: 'читання', gaps: 'читання', sim: 'симуляція' };
 
 // Повідомлення бота викладачці: бот надіслав → Telegram прийняв
 export function teacherItem(x) {
