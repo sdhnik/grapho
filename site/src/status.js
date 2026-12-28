@@ -40,7 +40,7 @@ const DAY_ACC = ['неділю', 'понеділок', 'вівторок', 'се
 export function opensText(t) {
   if (reviewPending(t)) return reviewOf(t)?.status === 'changes' ? 'Викладач попросив змінити завдання' : 'Чекає погодження викладача';
   const d = new Date(`${t.date}T12:00:00`);
-  return `Відкриється в ${DAY_ACC[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return `Відкриється ${d.getDay() === 2 ? 'у' : 'в'} ${DAY_ACC[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 // Стан одного завдання.

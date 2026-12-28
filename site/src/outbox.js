@@ -24,11 +24,14 @@ export function flushOut() {
   running = (async () => {
     await null;
     try {
-      const items = read();
-      if (!items.length || !navigator.onLine) return;
-      await commitFiles(items.map((x) => ({ path: x.path, b64: textB64(JSON.stringify(x.data, null, 1) + '\n') })), items.length === 1 ? items[0].message : `Відгук: ${items.length} записи`);
-      const done = new Set(items.map((x) => x.path + JSON.stringify(x.data)));
-      write(read().filter((x) => !done.has(x.path + JSON.stringify(x.data))));
+      // Цикл: відповідь, записана під час надсилання, іде наступним комітом, а не чекає нового відкриття застосунку
+      for (;;) {
+        const items = read();
+        if (!items.length || !navigator.onLine) return;
+        await commitFiles(items.map((x) => ({ path: x.path, b64: textB64(JSON.stringify(x.data, null, 1) + '\n') })), items.length === 1 ? items[0].message : `Відгук: ${items.length} записи`);
+        const done = new Set(items.map((x) => x.path + JSON.stringify(x.data)));
+        write(read().filter((x) => !done.has(x.path + JSON.stringify(x.data))));
+      }
     } catch (e) {
       console.warn('outbox', e);
     } finally {

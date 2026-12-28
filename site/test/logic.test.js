@@ -801,3 +801,19 @@ describe('журнал: робота, яку учень надіслав вик�
     expect(log[0]).toMatchObject({ kind: 'grade', via: 'me', manual: true, ok: true });
   });
 });
+
+import { tomorrowCount } from '../src/cards.js';
+import { opensText } from '../src/status.js';
+describe('перевірка інтерфейсу 28.12', () => {
+  it('«завтра» не обіцяє більше карток, ніж дозволяє денна межа', () => {
+    const up = [{ n: 0 }, { n: 7 }];
+    expect(tomorrowCount(up, 0, 4)).toBe(4);
+    expect(tomorrowCount(up, 0, 8)).toBe(7);
+    expect(tomorrowCount(up, 5, 8)).toBe(8);
+    expect(tomorrowCount([], 2, 4)).toBe(2);
+  });
+  it('у вівторок, але в четвер', () => {
+    expect(opensText({ kind: 'diagnostic', date: '2027-01-05' })).toContain('у вівторок');
+    expect(opensText({ kind: 'diagnostic', date: '2027-01-07' })).toContain('в четвер');
+  });
+});

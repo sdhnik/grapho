@@ -292,6 +292,7 @@ export function SimRead({ id, q }) {
   const [answers, setAnswers] = useState(() => local(`simans.${id}`, null) || parts.map(() => ({})));
   const [gap, setGap] = useState(null);
   const [tab, setTab] = useState('text');
+  const [, rerender] = useState(0);
   const startedAt = st.readStart;
   const left = startedAt ? remaining(startedAt, READ_SEC) : READ_SEC;
   useTick(!!startedAt);
@@ -311,7 +312,7 @@ export function SimRead({ id, q }) {
               <li><Icon name="check" size={16} />Між частинами можна переходити в будь-якому порядку</li>
               <li><Icon name="check" size={16} />Коли час вийде, відповіді здадуться самі</li>
             </ul>
-            <button class="btn block primary" onClick={() => { saveState(id, { readStart: new Date().toISOString(), full }); setCur(0); }}><Icon name="clock" size={18} />Почати відлік</button>
+            <button class="btn block primary" onClick={() => { saveState(id, { readStart: new Date().toISOString(), full }); setCur(0); rerender((x) => x + 1); }}><Icon name="clock" size={18} />Почати відлік</button>
           </section>
         </main>
       </>

@@ -563,8 +563,8 @@ button.orow:hover .orow-title { color: var(--accent-ink); }
 .fb-item .q, .fb-item .pair { font-size: 17px; font-weight: 800; }
 .fb-item .pair s { color: var(--ink-3); text-decoration-thickness: 2px; }
 .fb-item .pair b.ok { color: var(--accent-ink); }
-.variants { display: flex; gap: 6px; }
-.variants button { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 0; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.variants { display: flex; flex-wrap: wrap; gap: 6px; }
+.variants button { flex: 1 0 auto; max-width: 100%; height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .variants button:hover:not(:disabled) { background: var(--line); }
 .variants button.bad { background: #FBE4E3; color: #B02A30; text-decoration: line-through; cursor: default; }
 .fb-item .rule { margin: 0; font-size: 14px; line-height: 1.45; color: #3E474B; }
