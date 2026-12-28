@@ -2,7 +2,11 @@ import { useState } from 'preact/hooks';
 import { SyncNote, fmtDay, fmtLong, fmtTime, nDays, nWords, taskTitle } from './ui.jsx';
 import { Icon, Logo } from '../icons.jsx';
 import { local, useStore } from '../hooks.js';
-import { statusCtx } from '../ctx.js';
+import { dailyToday, statusCtx } from '../ctx.js';
+import { drillResults, drills } from '../data.js';
+import { drillItems } from '../daily.js';
+import { levelOf, levelTag, LEVELS } from '../levels.js';
+import { takeEasy } from './drill.jsx';
 import { blankHref, canPrint, homeCard, opensText, sentAt, taskState } from '../status.js';
 import { greeting, hhmm, isLessonDay, isWritingDay, isoDate, nextCheck, weekOf, schedule } from '../schedule.js';
 import { data, feedbackFor, program, teacherFor } from '../data.js';
@@ -27,11 +31,12 @@ function WeekPlan() {
   const s = schedule();
   const today = new Date().getDay();
   const lessons = s.lessons.map((d) => DAYN[d]).join(', ');
-  const rows = [[lessons, 'урок · картки 3 хв', s.lessons.includes(today)]];
+  const short = drills().some((t) => !t.easy);
+  const rows = [[lessons, short ? 'урок · вправа 5–8 хв' : 'урок · картки', s.lessons.includes(today)]];
   const order = (d) => (+d + 6) % 7;
   for (const d of Object.keys(s.writing).sort((a, b) => order(a) - order(b))) rows.push([`${DAYN[d]}, ${s.writing[d]}`, 'текст від руки', +d === today]);
   const rest = [1, 2, 3, 4, 5, 6, 0].filter((d) => !s.lessons.includes(d) && !(d in s.writing));
-  if (rest.length) rows.push([rest.map((d) => DAYN[d]).join(', '), 'картки', rest.includes(today)]);
+  if (rest.length) rows.push([rest.map((d) => DAYN[d]).join(', '), short ? 'короткий текст, 10–15 хв' : 'картки', rest.includes(today)]);
   return (
     <div class="week-plan">
       {rows.map(([k, v, cur]) => (
@@ -47,6 +52,8 @@ function Week({ ctx }) {
   const s = schedule();
   const start = program()?.start || '2026-12-21';
   const sentDays = new Set(ctx.tasks.map((t) => sentAt(t.id, ctx)).filter(Boolean).map((iso) => isoDate(new Date(iso))));
+  const drillDays = new Set([...drillResults().map((r) => r.date), ...(dailyToday(now).result ? [today] : [])]);
+  const shortDays = new Set([...drills().filter((t) => !t.easy), ...ctx.tasks.filter((t) => t.daily)].map((t) => t.date));
   const cardDays = new Set(deckState().answers.map((a) => isoDate(new Date(a.at))));
   return (
     <>
@@ -55,16 +62,17 @@ function Week({ ctx }) {
           const iso = isoDate(d);
           const writing = isWritingDay(d, s);
           const lesson = isLessonDay(d, s);
-          const done = sentDays.has(iso) || (!writing && cardDays.has(iso));
+          const short = shortDays.has(iso);
+          const done = sentDays.has(iso) || drillDays.has(iso) || (!writing && !short && cardDays.has(iso));
           const missed = writing && !done && iso < today && iso >= start;
           const isToday = iso === today;
-          const tip = done ? (writing ? 'Текст написано' : 'Картки пройдено') : missed ? 'Пропущено, тема переходить далі' : writing ? `Текст о ${s.writing[d.getDay()]}` : lesson ? 'Урок з викладачем' : 'Картки, 3 хв';
+          const tip = done ? (drillDays.has(iso) ? 'Вправу зроблено' : sentDays.has(iso) ? 'Текст написано' : 'Картки пройдено') : missed ? 'Пропущено, тема переходить далі' : writing ? `Текст о ${s.writing[d.getDay()]}` : lesson ? `Урок з викладачем${short ? ' і коротка вправа' : ''}` : short ? 'Короткий текст' : 'Картки';
           const cls = done ? 'done' : missed ? 'missed' : isToday ? 'today' : writing && iso > today ? 'planned' : '';
           return (
             <div role="listitem" class={`day ${cls}`} title={tip} aria-label={`${WD[i]} ${d.getDate()}: ${tip}`}>
               <span class="wd">{WD[i]}</span>
               <span class="n">{d.getDate()}</span>
-              <Icon size={14} width={2.4} name={done ? 'check' : missed ? 'cross' : writing ? 'pen' : lesson ? 'lesson' : 'cards'} />
+              <Icon size={14} width={2.4} name={done ? 'check' : missed ? 'cross' : writing ? 'pen' : lesson ? 'lesson' : short ? 'pen' : 'cards'} />
             </div>
           );
         })}
@@ -107,11 +115,38 @@ function Continue({ ctx }) {
   );
 }
 
-const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
+const tags = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', levelTag(t), t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean).join(' · ');
 
-const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
+const tagList = (t) => [t.kind === 'diagnostic' ? 'перевірка почерку' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`, isTyped(t) ? 'клавіатура' : 'від руки', levelTag(t), t.words ? nWords(t.words) : null, t.minutes ? `${t.minutes} хв` : null].filter(Boolean);
+
+// Рівень завдання словами: скільки опори дано (С0–С5)
+const levelLine = (t) => { const n = levelOf(t); return n == null ? null : `${levelTag(t)} · ${LEVELS[n].short}`; };
+
+// «Сьогодні легко»: замість завдання дня три фрази з пам'яті, до двох разів на тиждень
+function EasyButton() {
+  if (!dailyToday().canEasy) return null;
+  return <button class="btn outline easy-btn" onClick={takeEasy}>Сьогодні легко · 5 хв</button>;
+}
+
+function DrillHero({ task, exam }) {
+  const d = dailyToday();
+  const n = drillItems(task, d.easy || task.easy).length;
+  return (
+    <div class="hero">
+      <div class="when">{d.easy ? 'Легкий день' : 'Коротка вправа на сьогодні'} · {exam}</div>
+      <h2>{taskTitle(task)}</h2>
+      <div class="tags">{[`крок ${task.step ?? 1}`, levelLine(task), `${d.easy ? 5 : task.minutes} хв`].filter(Boolean).join(' · ')}</div>
+      <div class="hero-chips">{[`крок ${task.step ?? 1}`, levelLine(task), `${n} завдань`, `${d.easy ? 5 : task.minutes} хв`].filter(Boolean).map((x) => <span>{x}</span>)}</div>
+      <div class="hero-actions">
+        <a class="btn" href={`#/drill/${task.id}`}>Почати</a>
+        <EasyButton />
+      </div>
+    </div>
+  );
+}
 
 function TaskHero({ task, when, primary = true, locked = false }) {
+  const today = task.date === isoDate(new Date());
   return (
     <div class="hero">
       <div class="when">{when}</div>
@@ -130,6 +165,7 @@ function TaskHero({ task, when, primary = true, locked = false }) {
         <a class="btn outline" href={task.source_text ? `#/blank?code=${encodeURIComponent(task.code || task.id)}` : '#/blank'}><Icon name="print" size={18} />Бланк</a>
         <a class="btn outline" href={`#/write/${task.id}`}><Icon name="camera" size={18} />Фото рукопису</a>
       </div>
+      {today && <EasyButton />}
       </div>
       )}
     </div>
@@ -154,11 +190,19 @@ function MainCard({ ctx }) {
     );
   }
   if (c.kind === 'diagnostic') return <TaskHero task={c.task} when={`Перед стартом · ${exam}`} />;
+  if (c.kind === 'drill')
+    return (
+      <>
+        {c.waiting && <Waiting ctx={ctx} task={c.waiting} />}
+        <DrillHero task={c.task} exam={exam} />
+      </>
+    );
   if (c.kind === 'task') {
-    const writing = isWritingDay(now);
+    const isToday = c.task.date === isoDate(now);
+    const writing = isWritingDay(now) || isToday;
     const s = schedule();
     const when = writing
-      ? `Сьогодні о ${s.writing[now.getDay()]} · ${exam}`
+      ? `Сьогодні${s.writing[now.getDay()] ? ` о ${s.writing[now.getDay()]}` : ''} · ${exam}`
       : isLessonDay(now)
         ? `Сьогодні урок з викладачем · завдання на найближчий день письма`
         : `Наступне завдання · ${exam}`;
@@ -212,7 +256,7 @@ function Waiting({ ctx, task, hero }) {
 
 // «Практика на сьогодні»: картки й читання (макет Desktop; на телефоні — дві плитки, макет Main)
 function TodayPractice() {
-  const { session } = deckState();
+  const { session, minutes } = deckState();
   const rd = nextReading();
   const n = session.all.length;
   const qn = rd ? (rd.items || []).length : 0;
@@ -223,7 +267,7 @@ function TodayPractice() {
         <a class="today-row" href={n ? '#/cardrun' : '#/cards'}>
           <Icon name="cards" size={20} />
           <b>Картки</b>
-          <span>{n ? `${n} · ${Math.max(1, Math.round(n * 0.4))} хв` : 'усе пройдено'}</span>
+          <span>{n ? `${n} · ${minutes} хв` : 'усе пройдено'}</span>
         </a>
         <a class="today-row" href={rd ? `#/read/${rd.id}` : '#/practice'}>
           <Icon name="book" size={20} />

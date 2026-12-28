@@ -8,12 +8,12 @@ import { allFeedback, cardLogs, cardsArchive, cardsNew, feedbackFor, taskById } 
 import { DEVICE } from '../gh.js';
 import { putOut } from '../outbox.js';
 import { accentVariants } from '../fixcheck.js';
-import { DAY_MAX, STEPS, cardStatus, checkAnswer, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, upcoming } from '../cards.js';
+import { DAY_MAX, NEW_FORMULAS, STEPS, cardSeconds, cardStatus, dayLimit, judge, contextFor, formulaCards, iso, mineCards, replay, sessionFor, streak, upcoming } from '../cards.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
 const DAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const KIND_LABEL = { accent: 'наголос', spelling: 'правопис', grammar: 'граматика', vocab: 'лексика', formula: 'формула' };
-export const perDay = () => Math.min(DAY_MAX, local('cardsPerDay', DAY_MAX));
+export const perDay = (answers) => Math.min(dayLimit(answers), local('cardsPerDay', DAY_MAX));
 
 // Усі відповіді: журнали з grapho-data + свої локальні (ще не синхронізовані), без повторів.
 function allAnswers() {
@@ -37,13 +37,14 @@ export function deckState(now = new Date()) {
   const answers = allAnswers();
   const st = replay(answers);
   const today = iso(now);
-  return { cards, answers, st, today, session: sessionFor(cards, st, today, perDay()) };
+  const session = sessionFor(cards, st, today, perDay(answers), null, NEW_FORMULAS);
+  return { cards, answers, st, today, session, minutes: Math.max(1, Math.round((session.all.length * cardSeconds(answers)) / 60)) };
 }
 
-function record(card, ok, hint) {
+function record(card, ok, hint, extra) {
   const today = iso(new Date());
   const key = `cardlog.${today}`;
-  const list = [...(local(key, []) || []), { c: card.id, ok, hint: !!hint, at: new Date().toISOString() }];
+  const list = [...(local(key, []) || []), { c: card.id, ok, hint: !!hint, at: new Date().toISOString(), ...extra }];
   setLocal(key, list);
   putOut(`state/cards-log/${DEVICE}/${today}.json`, { device: DEVICE, date: today, answers: list }, `Картки ${today}`);
 }
@@ -92,7 +93,7 @@ const Chip = ({ kind }) => <span class={`ck-chip ${kind}`}>{KIND_LABEL[kind] || 
 
 export function Cards() {
   useStore();
-  const { cards, answers, st, today, session } = deckState();
+  const { cards, answers, st, today, session, minutes: mins } = deckState();
   const mine = cards.filter((c) => c.deck === 'mine');
   const forms = cards.filter((c) => c.deck === 'formulas');
   const days = streak(answers, today);
@@ -100,14 +101,13 @@ export function Cards() {
   const up = upcoming(cards, st, today, 5);
   const tomorrow = Math.min(DAY_MAX, (up[1]?.n || 0) + session.later); // разом із тими, що сьогодні не вмістилися
   const doneToday = answers.some((a) => iso(new Date(a.at)) === today);
-  const mins = Math.max(1, Math.round(session.all.length * 0.4));
   const freshMine = session.fresh.filter((c) => c.deck === 'mine').length;
   return (
     <>
       <header class="header page opt-head ck-head">
         <div>
           <h1>Картки</h1>
-          <span class="opt-sub">Щодня 3 хвилини{days ? <span class="ck-pc"> · {nDays(days)} поспіль</span> : ''}</span>
+          <span class="opt-sub">Щодня до 4 хвилин{days ? <span class="ck-pc"> · {nDays(days)} поспіль</span> : ''}</span>
         </div>
         {days > 0 && <span class="ck-streak"><Icon name="flame" size={16} />{nDays(days)}</span>}
       </header>
@@ -182,7 +182,7 @@ export function CardRun({ deck }) {
   const [plan] = useState(() => {
     const s = deckState();
     const list = deck ? s.session.all.filter((c) => c.deck === deck) : s.session.all;
-    return { list: list.length ? list : sessionFor(s.cards, s.st, s.today, perDay(), deck || null).all, st: s.st, started: Date.now() };
+    return { list: list.length ? list : sessionFor(s.cards, s.st, s.today, perDay(s.answers), deck || null, NEW_FORMULAS).all, st: s.st, started: Date.now() };
   });
   const [i, setI] = useState(0);
   const [val, setVal] = useState('');
@@ -211,10 +211,10 @@ export function CardRun({ deck }) {
       </main>
     );
   }
-  const answer = (ok, picked) => {
+  const answer = (ok, picked, extra = {}) => {
     if (res) return;
-    record(card, ok, hint);
-    setRes({ ok, hint, picked });
+    record(card, ok, hint, extra);
+    setRes({ ok, hint, picked, ...extra });
     setLog([...log, { ok: ok && !hint, text: card.deck === 'formulas' ? card.el : card.correct }]);
   };
   const next = () => {
@@ -224,11 +224,13 @@ export function CardRun({ deck }) {
     setRes(null);
     setHint(false);
   };
+  // Введена відповідь і вид помилки лишаються у приватному журналі
+  const check = () => { const j = judge(card, val); answer(j.ok, null, { outcome: j.outcome, typed: val.trim(), ...(j.near ? { near: true } : {}) }); };
   const onEnter = (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     if (res) next();
-    else if (val.trim()) answer(checkAnswer(card, val));
+    else if (val.trim()) check();
   };
   const title = card.deck === 'formulas' ? 'Формули' : 'З моїх листів';
   const inputEl = (
@@ -276,7 +278,7 @@ export function CardRun({ deck }) {
               <div class="ck-vars">
                 {variants.map((v) => {
                   const st = res ? (v === card.correct ? ' ok' : v === res.picked ? ' bad' : ' dim') : '';
-                  return <button lang="el" class={`ck-var${st}`} disabled={!!res} onClick={() => answer(v === card.correct, v)}>{v}</button>;
+                  return <button lang="el" class={`ck-var${st}`} disabled={!!res} onClick={() => answer(v === card.correct, v, { outcome: v === card.correct ? 'correct' : 'accent', typed: v })}>{v}</button>;
                 })}
               </div>
             </>
@@ -293,10 +295,10 @@ export function CardRun({ deck }) {
           )}
           {hint && !res && card.rule_uk && <div class="ck-hint">{card.rule_uk}</div>}
           {res && (
-            <div class={`ck-res ${res.ok ? 'ok' : 'bad'}`} role="status">
+            <div class={`ck-res ${res.ok ? 'ok' : res.near ? 'near' : 'bad'}`} role="status">
               <Icon name={res.ok ? 'check' : 'cross'} size={18} />
               <div>
-                {res.ok ? <b>Правильно.</b> : <><b>Правильно так:</b> <span lang="el">{card.deck === 'formulas' ? card.el : card.correct}</span>{/[.,!;:]$/.test(card.deck === 'formulas' ? card.el : card.correct) ? '' : '.'}</>} {nextText(card, plan.st, res.ok, res.hint)}
+                {res.ok ? <b>Правильно.</b> : <>{res.near && <><b>Фразу згадано, помилка {res.outcome === 'accent' ? 'в наголосі' : 'в правописі'}.</b> </>}<b>Правильно так:</b> <span lang="el">{card.deck === 'formulas' ? card.el : card.correct}</span>{/[.,!;:]$/.test(card.deck === 'formulas' ? card.el : card.correct) ? '' : '.'}</>} {nextText(card, plan.st, res.ok, res.hint)}
                 {!res.ok && card.rule_uk && <div class="ck-res-rule">{card.rule_uk}</div>}
                 {card.deck === 'formulas' && card.also?.length > 0 && <div class="ck-res-rule">Також: <b lang="el">{card.also[0]}</b></div>}
               </div>
@@ -310,11 +312,11 @@ export function CardRun({ deck }) {
           ) : variants ? null : (
             <>
               {card.deck === 'formulas' ? (
-                <button class="btn outline" onClick={() => answer(false)}>Не пам’ятаю</button>
+                <button class="btn outline" onClick={() => answer(false, null, { outcome: 'not_recalled', typed: '' })}>Не пам’ятаю</button>
               ) : (
                 card.rule_uk && <button class="btn outline" disabled={hint} onClick={() => setHint(true)}>Підказка</button>
               )}
-              <button class="btn dark grow" disabled={!val.trim()} onClick={() => answer(checkAnswer(card, val))}>Перевірити</button>
+              <button class="btn dark grow" disabled={!val.trim()} onClick={check}>Перевірити</button>
             </>
           )}
         </div>

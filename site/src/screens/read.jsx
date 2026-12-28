@@ -7,7 +7,7 @@ import { local, navReplace, setLocal, useStore } from '../hooks.js';
 import { readingResults, readingTask, readingTasks } from '../data.js';
 import { DEVICE } from '../gh.js';
 import { putOut } from '../outbox.js';
-import { isLocked, opensText, reviewPending } from '../status.js';
+import { isLocked, isMissed, opensText, reviewPending } from '../status.js';
 import { LETTERS, RTYPES, TF, fmtSec, lookup, scoreReading, scored, tokenize, usedAnswers, verdict, wordKey } from '../reading.js';
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
@@ -22,7 +22,7 @@ export function useWide() {
 }
 
 export const readResult = (id) => local(`readres.${id}`, null) || readingResults(id).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0] || null;
-export const nextReading = (now = new Date()) => readingTasks().find((t) => !isLocked(t, now) && !readResult(t.id)) || null;
+export const nextReading = (now = new Date()) => readingTasks().find((t) => !isLocked(t, now) && !isMissed(t, now) && !readResult(t.id)) || null;
 
 // ---- переклад по тапу: темна смуга внизу ----
 function TapBar({ task, sel, onClose }) {

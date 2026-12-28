@@ -82,7 +82,7 @@ export function SimHub() {
   const last = past[past.length - 1];
   const lastR = last && readRes(last.id) ? readingTotal(readRes(last.id).parts || []).score : null;
   const lastW = last ? writingTotal(feedbackFor(`${last.id}-A`), feedbackFor(`${last.id}-B`), teacherFor(`${last.id}-A`), teacherFor(`${last.id}-B`))?.total : null;
-  const sub = s ? `${locked ? 'відкриється ' : ''}${dayText(s.date)}` : 'у розкладі з кроку 5';
+  const sub = s ? `${locked ? 'відкриється ' : ''}${dayText(s.date)}` : 'у розкладі з 14 березня';
   const blanks = s ? `#/blank?codes=${encodeURIComponent(`${s.id}-A,${s.id}-B`)}` : '#/blank';
   const card = (kind, title, mins, text, lastText, dark) => (
     <section class={`sim-card${dark ? ' dark' : ''}`}>
@@ -103,7 +103,7 @@ export function SimHub() {
     <>
       <Head title="Симуляція іспиту" sub={sub} />
       <main class="main sim-main">
-        {!s && <div class="card"><p class="sub">Перша симуляція з'явиться за програмою: діагностична спроба 28 лютого, повні — з кроку 5.</p></div>}
+        {!s && <div class="card"><p class="sub">Перша симуляція з'явиться за програмою: контрольна робота 14 березня, спільна з Volta — 11 квітня.</p></div>}
         <div class="sim-hub">
           {card('full', 'Повна', 75, 'Читання 30 хв, потім письмо 45 хв', last ? `читання ${lastR ?? '—'}, письмо ${lastW ?? '—'}` : '—', true)}
           {card('write', 'Письмо', 45, '2 листи від руки на бланках', lastW != null ? `${lastW} з 25` : '—')}

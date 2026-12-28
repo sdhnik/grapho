@@ -3,6 +3,7 @@
 import { normalize } from './greek.js';
 import { groupKind } from './marks.js';
 import { FORMULAS } from './formulas.js';
+import { assess } from './recall.js';
 
 export const STEPS = [1, 3, 7, 14, 30, 60];
 const DAY = 86400000;
@@ -54,6 +55,32 @@ export function checkAnswer(card, typed) {
   return normalize(typed).toLowerCase() === normalize(card.correct).toLowerCase();
 }
 
+// Вид помилки у набраній відповіді (recall.js). near — фразу згадано, але з помилкою в наголосі чи правописі:
+// картка повернеться завтра, проте рівень не скидається. Для карток на саму помилку (наголос, правопис) поблажки немає.
+export function judge(card, typed) {
+  const ok = checkAnswer(card, typed);
+  const answers = card.kind === 'formula' ? [card.el, ...(card.also || [])] : [card.correct];
+  const outcome = ok ? 'correct' : assess(answers, typed).outcome;
+  // різниця лише в апострофі чи розділових знаках — правопис
+  const o = !ok && outcome === 'correct' ? 'spelling' : outcome;
+  return { ok, outcome: o, near: !ok && card.kind === 'formula' && ['accent', 'spelling'].includes(o) };
+}
+
+// Скільки секунд насправді йде на картку: паузи між відповідями одного дня за останні 3 дні з картками.
+export function cardSeconds(answers, fallback = 24) {
+  const byDay = {};
+  for (const a of answers) (byDay[iso(new Date(a.at))] ||= []).push(new Date(a.at).getTime());
+  const gaps = Object.keys(byDay).sort().slice(-3).flatMap((d) => {
+    const t = byDay[d].sort((a, b) => a - b);
+    return t.slice(1).map((x, i) => (x - t[i]) / 1000).filter((g) => g <= 180); // довша пауза — перерва, не картка
+  });
+  return gaps.length < 5 ? fallback : Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
+}
+// Карток на день, щоб вкластися в погоджені 4 хвилини (рішення учня 28.12): скорочуємо кількість, а не додаємо час.
+export const CARD_BUDGET = 240;
+export const dayLimit = (answers) => Math.max(3, Math.min(DAY_MAX, Math.floor(CARD_BUDGET / Math.max(1, cardSeconds(answers)))));
+export const NEW_FORMULAS = 2;
+
 // Стан колоди з журналів: [{ c, ok, at, hint }] з усіх пристроїв, у порядку часу.
 // Правильно — на рівень вище (1, 3, 7, 14, 30, 60 днів); з підказкою — рівень не росте, завтра;
 // помилка — на початок, завтра. Одна картка рахується раз на день (перша відповідь дня).
@@ -70,7 +97,7 @@ export function replay(answers) {
       s.due = addDays(day, STEPS[Math.min(s.level, STEPS.length - 1)]);
       s.level = Math.min(s.level + 1, STEPS.length);
     } else {
-      if (!a.ok) s.level = 0;
+      if (!a.ok && !a.near) s.level = 0;
       s.due = addDays(day, 1);
     }
     st[a.c] = s;
@@ -86,13 +113,16 @@ export const DAY_MAX = 8;
 
 // Сесія на сьогодні: спершу ті, що на сьогодні чи прострочені (найдавніші першими), далі нові (свої помилки першими).
 // Разом з уже зробленими сьогодні не більше perDay; решта прострочених чекає завтра й не губиться.
-export function sessionFor(cards, st, today, perDay = DAY_MAX, deck = null) {
+export function sessionFor(cards, st, today, perDay = DAY_MAX, deck = null, newFormulas = Infinity) {
   const pool = deck ? cards.filter((c) => c.deck === deck) : cards;
   const answeredToday = Object.values(st).filter((s) => s.last === today).length;
+  const formulasToday = pool.filter((c) => c.deck === 'formulas' && st[c.id]?.seen === 1 && st[c.id].last === today).length;
   const room = Math.max(0, Math.min(perDay, DAY_MAX) - answeredToday);
   const waiting = pool.filter((c) => st[c.id] && st[c.id].last !== today && st[c.id].due <= today).sort((a, b) => st[a.id].due.localeCompare(st[b.id].due));
   const due = waiting.slice(0, room);
-  const fresh = pool.filter((c) => !st[c.id]).sort((a, b) => (a.deck === b.deck ? 0 : a.deck === 'mine' ? -1 : 1)).slice(0, room - due.length);
+  const fresh = pool.filter((c) => !st[c.id]).sort((a, b) => (a.deck === b.deck ? 0 : a.deck === 'mine' ? -1 : 1))
+    .filter(((left) => (c) => c.deck !== 'formulas' || left-- > 0)(newFormulas - formulasToday))
+    .slice(0, room - due.length);
   return { due, fresh, all: [...due, ...fresh], later: waiting.length - due.length };
 }
 
