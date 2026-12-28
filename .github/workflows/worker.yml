@@ -60,7 +60,7 @@ jobs:
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             printf '%s' "$TELEGRAM_BOT_TOKEN" | npx -y wrangler@4 secret put TELEGRAM_BOT_TOKEN
             SECRET=$(printf '%s' "grapho-tg:$TELEGRAM_BOT_TOKEN" | sha256sum | cut -c1-48)
-            R=$(curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d "url=$URL/tg/hook" -d "secret_token=$SECRET" -d 'allowed_updates=["message"]')
+            R=$(curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d "url=$URL/tg/hook" -d "secret_token=$SECRET" -d 'allowed_updates=["message","business_connection","business_message","edited_business_message"]')
             echo "$R" | grep -q '"ok":true' && echo "::notice title=telegram::вебхук підключено" || echo "::warning title=telegram::вебхук не підключено: $(echo "$R" | tr -d '\n' | cut -c1-200)"
           else
             echo "::notice title=telegram::Немає секрету TELEGRAM_BOT_TOKEN: бот для викладача вимкнено"

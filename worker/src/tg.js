@@ -42,8 +42,43 @@ export async function createInvite(env, test = false, role = null) {
   return { url: `https://t.me/${await botName(env)}?start=${code}`, exp: new Date(Date.now() + 7 * DAY * 1000).toISOString() };
 }
 
+// Бот, підключений до акаунту учня (Telegram Business, рішення учня 28.12): повідомлення викладачці йдуть
+// від імені учня в їхній звичайний чат. Telegram дозволяє це лише якщо вона писала учню за останні 24 год.
+export const getBiz = (env) => env.KV.get('tg:biz', 'json');
+const BIZ_WINDOW = 23 * 3600e3; // з запасом до 24 год
+export async function bizReady(env, teacher) {
+  const biz = await getBiz(env);
+  if (!biz?.enabled || !biz.can_reply || !teacher) return null;
+  const last = Number(await env.KV.get('tg:tIn'));
+  return last && Date.now() - last < BIZ_WINDOW ? biz : null;
+}
+
+async function handleBusiness(env, upd) {
+  const c = upd.business_connection;
+  if (c) {
+    const student = await getStudent(env);
+    // Приймаємо лише підключення від акаунту учня
+    if (!student || c.user?.id !== student.chat_id) return true;
+    const canReply = c.rights ? !!c.rights.can_reply : !!c.can_reply;
+    if (!c.is_enabled) await env.KV.delete('tg:biz');
+    else await env.KV.put('tg:biz', JSON.stringify({ id: c.id, enabled: true, can_reply: canReply, at: new Date().toISOString() }));
+    await tg(env, 'sendMessage', { chat_id: student.chat_id, text: !c.is_enabled ? 'Бот відключено від вашого акаунту. Повідомлення викладачці знову йдуть від бота.' : canReply ? 'Готово! Бот підключено до вашого акаунту. Якщо викладачка писала вам за останню добу, завдання й роботи йтимуть їй від вас, у ваш чат. Інакше їх надішле бот, як раніше.' : 'Бот підключено, але без права відповідати. Увімкніть для нього «Відповідати на повідомлення» в налаштуваннях Telegram → Бізнес → Чат-боти.' }).catch(() => {});
+    return true;
+  }
+  const m = upd.business_message || upd.edited_business_message;
+  if (m) {
+    // Зберігаємо лише час останнього повідомлення від викладачки, без змісту; інші чати ігноруємо.
+    const biz = await getBiz(env);
+    const teacher = await getTeacher(env);
+    if (biz && teacher && m.business_connection_id === biz.id && m.chat?.id === teacher.chat_id && m.from?.id === teacher.chat_id) await env.KV.put('tg:tIn', String(Date.now()), { expirationTtl: 2 * DAY });
+    return true;
+  }
+  return !!(upd.deleted_business_messages);
+}
+
 // Вебхук: /start <код> з дійсного запрошення робить цей чат чатом викладача.
 export async function handleUpdate(env, upd, onConnected, onTest) {
+  if (upd && (await handleBusiness(env, upd))) return;
   const m = upd?.message;
   if (!m?.chat?.id || m.chat.type !== 'private') return;
   const text = (m.text || '').trim();
@@ -113,4 +148,21 @@ export function gradeMessage(task, url, exp) {
   const e = exp ? new Date(exp) : null;
   const until = e ? `${String(e.getUTCDate()).padStart(2, '0')}.${String(e.getUTCMonth() + 1).padStart(2, '0')}` : '';
   return `📝 <b>ΒΑΘΜΟΛΟΓΗΣΗ · κείμενο που έχει ήδη γραφτεί</b>\n• ${esc(dd(task?.date))} · ${esc(kind)}\n\n<blockquote>Ο μαθητής έγραψε αυτό το κείμενο με το χέρι. Δείτε τη φωτογραφία και βάλτε βαθμό. Ευχαριστούμε πολύ!</blockquote>\n\n${esc(url)}${until ? `\n\nΟ σύνδεσμος ισχύει έως ${until}.` : ''}`;
+}
+
+// Від першої особи учня — коли бот пише від акаунту учня в їхній чат (рішення учня 28.12). Без «σας παρακολουθώ».
+export function reviewMessageMe(items, url) {
+  const lines = items.map((t) => `• ${dd(t.date)} · ${kindEl(t)}${t.resubmitted ? ' (νέα εκδοχή)' : ''}`);
+  return `Γεια σας! Σας στέλνω ${items.length > 1 ? 'τις ασκήσεις' : 'την άσκηση'} για έγκριση:\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\nΑν δεν προλάβετε, δεν πειράζει, θα ${items.length > 1 ? 'τις κάνω' : 'την κάνω'} όπως είναι. Ευχαριστώ πολύ!`;
+}
+export function reminderMessageMe(items, url, until) {
+  const lines = items.map((t) => `• ${dd(t.date)} · ${kindEl(t)}`);
+  const one = items.length === 1;
+  return `Καλημέρα! Αν έχετε λίγο χρόνο, μπορείτε να δείτε ${one ? 'αυτή την άσκηση' : 'αυτές τις ασκήσεις'};\n${lines.map(esc).join('\n')}\n\n${esc(url)}\n\n${until ? `Αν δεν προλάβετε μέχρι τις ${until}, θα ${one ? 'την κάνω' : 'τις κάνω'} όπως είναι.` : `Αν δεν προλάβετε, θα ${one ? 'την κάνω' : 'τις κάνω'} όπως είναι.`} Ευχαριστώ!`;
+}
+export function gradeMessageMe(task, url, exp) {
+  const kind = KIND_EL[task?.kind] || task?.kind || 'γραπτό';
+  const e = exp ? new Date(exp) : null;
+  const until = e ? `${String(e.getUTCDate()).padStart(2, '0')}.${String(e.getUTCMonth() + 1).padStart(2, '0')}` : '';
+  return `Γεια σας! Έγραψα αυτό το κείμενο με το χέρι:\n• ${esc(dd(task?.date))} · ${esc(kind)}\n\nΜπορείτε να το δείτε και να βάλετε βαθμό;\n${esc(url)}${until ? `\n\n(Ο σύνδεσμος ισχύει έως ${until}.)` : ''}\n\nΕυχαριστώ πολύ!`;
 }
