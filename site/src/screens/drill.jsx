@@ -84,7 +84,7 @@ function Run({ task }) {
     if (res) next();
     else if (val.trim()) answer(val);
   };
-  const field = <input ref={input} lang="el" class={`ck-input${res ? (res.outcome === 'correct' ? ' ok' : ' bad') : ''}`} value={val} readOnly={!!res} onInput={(e) => setVal(e.currentTarget.value)} onKeyDown={onKey} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck={false} aria-label="Відповідь грецькою" />;
+  const field = <input ref={input} lang="el" class={`ck-input${res ? (res.outcome === 'correct' ? ' ok' : res.outcome === 'not_recalled' ? ' bad' : ' near') : ''}`} value={val} readOnly={!!res} onInput={(e) => setVal(e.currentTarget.value)} onKeyDown={onKey} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck={false} aria-label="Відповідь грецькою" />;
   const [before, after] = (it.el || '').split('___');
   return (
     <div class="ck-run-wrap">

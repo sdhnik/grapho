@@ -353,12 +353,24 @@ export async function printNotice(env, ctx) {
   return need.length;
 }
 
+async function dataCtx(env, now = new Date()) {
+  const tree = await gh(env, '/git/trees/main?recursive=1');
+  const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
+  const read = (p) => (paths.includes(p) ? readFile(env, p).catch(() => null) : null);
+  const taskPaths = paths.filter((p) => /^tasks\/[^/]+\.json$/.test(p));
+  const tasks = Object.fromEntries(await Promise.all(taskPaths.map(async (p) => [p.slice(6, -5), await read(p)])));
+  // Короткі вправи (daily/): лише для нагадувань учню, у погодження викладачці не потрапляють
+  const dailyPaths = paths.filter((p) => /^daily\/[^/]+\.json$/.test(p) && p.slice(6, 16) >= nicosia(now).date.slice(0, 8));
+  const daily = Object.fromEntries(await Promise.all(dailyPaths.map(async (p) => [p.slice(6, -5), await read(p)])));
+  return { paths, read, tasks, daily, program: await read('program.json'), profile: await read('state/profile.json'), now };
+}
+
 // Раз на 15 хв: відгук готовий, час писати.
 export async function tick(env, now = new Date()) {
   const ctx = await dataCtx(env, now);
-  const { paths, tasks, program, profile } = ctx;
+  const { paths, tasks, daily, program, profile } = ctx;
   const seen = await env.KV.get('seen-feedback', 'json');
-  const notices = dueNotices({ paths, tasks, profile, program, seenFeedback: seen, now });
+  const notices = dueNotices({ paths, tasks, daily, profile, program, seenFeedback: seen, now });
   for (const n of notices) {
     if (n.once && (await env.KV.get(`once:${n.once}`))) continue;
     await broadcast(env, n.kind, n.data);

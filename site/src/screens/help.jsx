@@ -7,10 +7,10 @@ import { local, setLocal } from '../hooks.js';
 export function HelpSheet({ onSend, onBack, busy, action = 'Надіслати' }) {
   const [kind, setKind] = useState(null);
   return (
-    <div class="ty-sheet-wrap" role="dialog" aria-modal="true" aria-label="Чим ти користувався?">
+    <div class="ty-sheet-wrap" role="dialog" aria-modal="true" aria-label="Що допомагало?">
       <div class="ty-sheet">
         <i class="grip" />
-        <h2>Чим користуєшся, крім завдання?</h2>
+        <h2>Що допомагало, крім завдання?</h2>
         <div class="help-list" role="radiogroup">
           {HELP.map((h) => (
             <button role="radio" aria-checked={kind === h.kind} class={`help-opt${kind === h.kind ? ' on' : ''}`} onClick={() => setKind(h.kind)}>

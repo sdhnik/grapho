@@ -7,7 +7,7 @@ import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
 import { blankHref, canPrint, isLocked, isMissed, opensText, reviewPending, sentAt, taskState, unapproved, weekBlanks } from '../status.js';
-import { feedbackFor, program, readingTasks, reviewFor, teacherFor } from '../data.js';
+import { feedbackFor, helpOf, program, readingTasks, reviewFor, teacherFor } from '../data.js';
 import { needsReview } from '../status.js';
 import { reviewLink } from '../push.js';
 import { useState } from 'preact/hooks';
@@ -60,6 +60,8 @@ function TaskCard({ t, main }) {
   );
 }
 
+const helped = (id) => ['translator', 'sample'].includes(helpOf(id));
+
 function score(fb) {
   if (!fb?.score) return null;
   if (fb.score.percent !== undefined) return `${fb.score.percent}%`;
@@ -75,7 +77,7 @@ export function Practice() {
   // Пропущене йде в архів і не стоїть попереду завдань дня
   const undone = rows.filter((r) => r.st === 'open').map((r) => r.t);
   const openAll = undone.filter((t) => !isMissed(t)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const missed = undone.filter((t) => isMissed(t)).reverse();
+  const missed = undone.filter((t) => isMissed(t)).sort((a, b) => b.date.localeCompare(a.date));
   // Обов'язкові завдання кроку (2 найближчі) і додаткові (напр. лист від викладача)
   const open = [...openAll.filter((t) => !t.optional).slice(0, 2), ...openAll.filter((t) => t.optional)];
   const mine = rows.filter((r) => r.st !== 'open').reverse();
@@ -142,7 +144,7 @@ export function Practice() {
                     <a class="orow mt-row" href={href}>
                       <div class="orow-text">
                         <div class="orow-title">{taskTitle(t)}</div>
-                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.sample ? 'пробний' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}</div>
+                        <div class="orow-sub">{t.kind === 'diagnostic' ? 'діагностика' : t.sample ? 'пробний' : t.optional ? 'додатково' : `крок ${t.step ?? 1}`}{at ? ` · ${fmtDay(at)}` : ''} · {ST[st]}{helped(t.id) ? ' · з допомогою' : ''}</div>
                         {teacherFor(t.id) && <div class="mt-teacher"><span class="tchip"><Icon name="check" size={14} width={2.6} />оцінено викладачем: {teacherFor(t.id).score}/{teacherFor(t.id).max}</span></div>}
                       </div>
                       {score(fb) && <span class="mt-score">{score(fb)}</span>}

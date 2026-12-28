@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header, fmtDay, fmtTime, plural, taskMeta, taskTitle } from './ui.jsx';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useStore } from '../hooks.js';
-import { canClean, cleanId, feedbackFor, pagesOf, taskById, tasks, teacherFor } from '../data.js';
+import { canClean, cleanId, feedbackFor, helpOf, pagesOf, taskById, tasks, teacherFor } from '../data.js';
 import { statusCtx } from '../ctx.js';
 import { taskState } from '../status.js';
 import { DEVICE, blobImage } from '../gh.js';
@@ -377,7 +377,7 @@ export function Feedback({ id }) {
 
   return (
     <>
-      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}${teacherFor(id) ? ' · оцінено викладачем' : ''}`} back="#/"
+      <Header title={`Відгук: ${taskTitle(task).replace(/^./, (c) => c.toLowerCase())}`} meta={`${taskMeta(task || {})}${fb.checked_at ? ` · ${fmtDay(fb.checked_at)} · ${fmtTime(fb.checked_at)}` : ''}${teacherFor(id) ? ' · оцінено викладачем' : ''}${['translator', 'sample'].includes(helpOf(id)) ? ' · з допомогою' : ''}`} back="#/"
         right={WORKER && pages.length > 0 && !diag ? <button class="icon-btn fb-share" onClick={() => setShare(true)} aria-label="Показати викладачу"><Icon name="send" size={20} /></button> : null} />
       <main class="main fb-main">
         <div class="fb-grid">

@@ -717,3 +717,64 @@ describe('нагадування про коротку вправу', () => {
     expect(dueNotices({ paths: ['daily/results/2027-01-04-K-phone.json'], tasks: {}, daily, now }).map((n) => n.kind)).toEqual(['cards']);
   });
 });
+
+describe('сервер: tick працює від початку до кінця', () => {
+  it('tick із підробленими GitHub, KV і Telegram не падає й надсилає «Час писати»', async () => {
+    const { tick } = await import('../../worker/src/index.js');
+    const store = new Map([['tg:student', JSON.stringify({ chat_id: 1 })]]);
+    const KV = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async () => ({ keys: [], list_complete: true }) };
+    const b64 = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    const files = { 'tasks/2026-12-31-1.json': { id: '2026-12-31-1', date: '2026-12-31', kind: 'copy', title_uk: 'Перепиши' }, 'program.json': {}, 'state/profile.json': { schedule: { writing: { 4: '11:00' } } } };
+    const sent = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, o) => {
+      url = String(url);
+      if (url.includes('/git/trees/')) return Response.json({ tree: Object.keys(files).map((path) => ({ path, type: 'blob' })) });
+      const m = url.match(/\/contents\/(.+)$/);
+      if (m) return Response.json({ content: b64(files[decodeURIComponent(m[1])]) });
+      if (url.includes('api.telegram.org')) { sent.push(JSON.parse(o.body)); return Response.json({ ok: true, result: {} }); }
+      return Response.json({});
+    };
+    try {
+      await tick({ KV, GRAPHO_DATA_TOKEN: 't', TELEGRAM_BOT_TOKEN: 'x' }, new Date('2026-12-31T09:05:00Z'));
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(sent.some((x) => x.chat_id === 1 && x.text.includes('Час писати'))).toBe(true);
+  });
+  it('короткі вправи нагадуються учню, але викладачці в понеділок ідуть лише основні завдання', async () => {
+    const { tick } = await import('../../worker/src/index.js');
+    const store = new Map([['tg:student', JSON.stringify({ chat_id: 1 })], ['tg:teacher', JSON.stringify({ chat_id: 2 })]]);
+    const KV = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async () => ({ keys: [], list_complete: true }) };
+    const b64 = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    const files = {
+      'tasks/2027-01-07-1.json': { id: '2027-01-07-1', date: '2027-01-07', kind: 'sentences', title_uk: 'Речення', items: [] },
+      'daily/2027-01-04-K.json': { id: '2027-01-04-K', date: '2027-01-04', kind: 'drill', daily: true, title_uk: 'Слова', minutes: 7 },
+      'daily/2027-01-05-K.json': { id: '2027-01-05-K', date: '2027-01-05', kind: 'minitext', daily: true, title_uk: 'Відповіді', minutes: 12 },
+      'program.json': { teacher_review: { from: '2026-12-24' } },
+      'state/profile.json': {},
+    };
+    const sent = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, o) => {
+      url = String(url);
+      if (url.includes('/git/trees/')) return Response.json({ tree: Object.keys(files).map((path) => ({ path, type: 'blob' })) });
+      const m = url.match(/\/contents\/(.+)$/);
+      if (m) return Response.json({ content: b64(files[decodeURIComponent(m[1])]) });
+      if (url.includes('api.telegram.org')) { sent.push(JSON.parse(o.body)); return Response.json({ ok: true, result: {} }); }
+      return Response.json({});
+    };
+    try {
+      const env = { KV, GRAPHO_DATA_TOKEN: 't', TELEGRAM_BOT_TOKEN: 'x' };
+      await tick(env, new Date('2027-01-04T07:05:00Z'));
+      const reviews = [...store].filter(([k]) => k.startsWith('review:')).map(([, v]) => JSON.parse(v).ids);
+      expect(reviews).toEqual([['2027-01-07-1']]);
+      expect(sent.filter((x) => x.chat_id === 2).length).toBe(1);
+      await tick(env, new Date('2027-01-04T17:05:00Z'));
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(sent.filter((x) => x.chat_id === 2).length).toBe(1);
+    expect(sent.some((x) => x.chat_id === 1 && x.text.includes('Коротка вправа'))).toBe(true);
+  });
+});
