@@ -2,6 +2,7 @@
 
 const TZ = 'Europe/Nicosia';
 const DEFAULT_WRITING = { 4: '11:00', 6: '15:00', 0: '15:00' };
+const DAILY_AT = '12:00';
 
 // Дата, день тижня й хвилини доби за часом Кіпру.
 export function nicosia(now) {
@@ -45,15 +46,18 @@ export function dueNotices({ paths, tasks, daily = {}, profile, program, seenFee
     }
   }
 
-  // 3. Картки: о 19:00, якщо сьогодні жоден пристрій ще не відповідав на картки.
-  //    Якщо коротку вправу дня теж не зроблено, приходить одне повідомлення на двох.
+  // 3. Коротка вправа дня: у час із програми (daily.remind_at), якщо її ще не зроблено.
+  // 4. Картки: о 19:00, якщо сьогодні жоден пристрій ще не відповідав на картки.
+  const dailyAt = toMin(program?.daily?.remind_at || DAILY_AT);
+  const dailyTime = minutes >= dailyAt && minutes < dailyAt + window;
   const evening = minutes >= 19 * 60 && minutes < 19 * 60 + window;
   const noCards = !paths.some((p) => p.startsWith('state/cards-log/') && p.endsWith(`/${date}.json`));
   const short = Object.values(daily).find((t) => t && t.date === date && !t.easy);
   const shortDone = short && (has.has(`texts/${short.id}/text.json`) || paths.some((p) => p.startsWith(`daily/results/${date}-`)));
-  if (evening && short && !shortDone) {
+  if (dailyTime && short && !shortDone) {
     out.push({ kind: 'write', once: `daily:${date}`, data: { title: 'Коротка вправа на сьогодні', body: `${short.title_uk} · ${short.minutes} хв${noCards ? ' і картки до 4 хв' : ''}. Втома? Обери «Сьогодні легко».`, url: short.kind === 'drill' ? `#/drill/${short.id}` : `#/write/${short.id}` } });
-  } else if (evening && noCards) {
+  }
+  if (evening && noCards) {
     out.push({ kind: 'cards', once: `cards:${date}`, data: { title: 'Картки на сьогодні', body: 'До 4 хвилин: твої помилки й формули листа', url: '#/cardrun' } });
   }
   return out;

@@ -706,15 +706,18 @@ describe('картки: час і вид помилки', () => {
   });
 });
 describe('нагадування про коротку вправу', () => {
-  const now = new Date('2027-01-04T17:05:00Z'); // 19:05 у Нікосії
+  const now = new Date('2027-01-04T10:05:00Z'); // 12:05 у Нікосії
+  const evening = new Date('2027-01-04T17:05:00Z'); // 19:05
   const daily = { '2027-01-04-K': { id: '2027-01-04-K', date: '2027-01-04', kind: 'drill', title_uk: 'Слова', minutes: 7 } };
-  it('одне повідомлення на вправу й картки', () => {
+  it('вправа о 12:00, увечері лише картки', () => {
     const n = dueNotices({ paths: [], tasks: {}, daily, now });
     expect(n.length).toBe(1);
     expect(n[0].data.url).toBe('#/drill/2027-01-04-K');
+    expect(dueNotices({ paths: [], tasks: {}, daily, now: evening }).map((x) => x.kind)).toEqual(['cards']);
+    expect(dueNotices({ paths: [], tasks: {}, daily, program: { daily: { remind_at: '13:00' } }, now })).toEqual([]);
   });
-  it('вправу зроблено — лишаються картки', () => {
-    expect(dueNotices({ paths: ['daily/results/2027-01-04-K-phone.json'], tasks: {}, daily, now }).map((n) => n.kind)).toEqual(['cards']);
+  it('вправу зроблено — нагадування немає', () => {
+    expect(dueNotices({ paths: ['daily/results/2027-01-04-K-phone.json'], tasks: {}, daily, now })).toEqual([]);
   });
 });
 
@@ -770,7 +773,7 @@ describe('сервер: tick працює від початку до кінця'
       const reviews = [...store].filter(([k]) => k.startsWith('review:')).map(([, v]) => JSON.parse(v).ids);
       expect(reviews).toEqual([['2027-01-07-1']]);
       expect(sent.filter((x) => x.chat_id === 2).length).toBe(1);
-      await tick(env, new Date('2027-01-04T17:05:00Z'));
+      await tick(env, new Date('2027-01-04T10:05:00Z'));
     } finally {
       globalThis.fetch = real;
     }
