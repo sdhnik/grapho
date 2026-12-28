@@ -246,7 +246,15 @@ async function bizStatus(env, t) {
   return b ? { can_reply: b.can_reply, at: b.at, window: !!(await bizReady(env, t)) } : null;
 }
 
-async function teacherSend(env, chat, kind, items, text, meText) {
+async function teacherUsername(env, teacher) {
+  const c = await env.KV.get('tg:tuser');
+  if (c !== null) return c || null;
+  const u = await tg(env, 'getChat', { chat_id: teacher.chat_id }).then((x) => x.username || '', () => '');
+  await env.KV.put('tg:tuser', u, { expirationTtl: 7 * 86400 });
+  return u || null;
+}
+
+async function teacherSend(env, chat, kind, items, text, meText, meOnly = false) {
   const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: studentTitle(t) })) };
   // Спершу від акаунту учня (якщо підключено й викладачка писала за добу), інакше від бота (рішення учня 28.12)
   const biz = meText ? await bizReady(env, { chat_id: chat }).catch(() => null) : null;
@@ -259,7 +267,7 @@ async function teacherSend(env, chat, kind, items, text, meText) {
       entry.meError = String(e.message || e).slice(0, 200);
     }
   }
-  if (!entry.ok) {
+  if (!entry.ok && !meOnly) {
     try {
       await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
       entry.ok = true;
@@ -269,6 +277,7 @@ async function teacherSend(env, chat, kind, items, text, meText) {
       entry.error = String(e.message || e).slice(0, 200);
     }
   }
+  if (!entry.ok && meOnly) { entry.ok = false; entry.error = entry.meError || 'не вдалося від вас'; }
   const log = (await env.KV.get('tg:log', 'json')) || [];
   log.unshift(entry);
   await env.KV.put('tg:log', JSON.stringify(log.slice(0, 60)));
@@ -445,15 +454,25 @@ export default {
       const s = await createShare(env.KV, b.id);
       const link = `${url.origin}/t/${s.key}`;
       let tgSent = null;
+      let manual = null;
       if (b.tg) {
         const teacher = hasBot(env) ? await getTeacher(env) : null;
         if (!teacher) tgSent = 'no-teacher';
         else {
-          const task = await readFile(env, `tasks/${b.id}.json`).catch(() => null);
-          tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task || { id: b.id }], gradeMessage(task || { id: b.id }, link, s.exp), gradeMessageMe(task || { id: b.id }, link, s.exp)).then(() => 'sent', () => 'error');
+          const task = (await readFile(env, `tasks/${b.id}.json`).catch(() => null)) || { id: b.id };
+          const me = gradeMessageMe(task, link, s.exp);
+          // Рішення учня 28.12: про готову роботу викладачка дізнається від учня, не від бота.
+          // Якщо бот може писати від акаунту учня (вона писала за добу) — надсилає сам; інакше застосунок
+          // відкриває Telegram учня з готовим текстом, і учень лише натискає «Надіслати».
+          if (await bizReady(env, teacher)) tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task], null, me, true).then(() => 'sent', () => null);
+          if (tgSent !== 'sent') {
+            const plain = me.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+            manual = { text: plain, username: await teacherUsername(env, teacher) };
+            tgSent = 'manual';
+          }
         }
       }
-      return json(req, { ...s, url: link, tg: tgSent });
+      return json(req, { ...s, url: link, tg: tgSent, manual });
     }
     if (url.pathname === '/revoke' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
