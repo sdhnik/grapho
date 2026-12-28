@@ -9,7 +9,7 @@ export const setReviewSource = (s) => { src = s; };
 export function needsReview(t) {
   const tr = src.program()?.teacher_review;
   if (!tr?.from || !t) return false;
-  if (t.sample || t.pilot || t.clean_of || t.kind === 'diagnostic') return false;
+  if (t.sample || t.pilot || t.clean_of || t.kind === 'diagnostic' || t.daily) return false; // короткі вправи викладачці не йдуть (28.12)
   return (t.date || '9999-12-31') >= tr.from;
 }
 export const reviewOf = (t) => (t ? src.review(t.id) : null);
@@ -34,7 +34,7 @@ export const unapproved = (t) => needsReview(t) && reviewOf(t)?.status !== 'appr
 // Бланки тижня для друку однією дією: завдання від руки з датою в цьому тижні (пн–нд), які ще можна друкувати.
 export function weekBlanks(list, now = new Date()) {
   const thu = thursdayOf(isoDate(now));
-  return list.filter((t) => t.date && thursdayOf(t.date) === thu && !t.reading && canPrint(t, now) && (t.source_text || t.items || t.prompt_el) && (t.mode || 'hand') !== 'keyboard');
+  return list.filter((t) => t.date && thursdayOf(t.date) === thu && !t.reading && !isMissed(t, now) && !t.daily && canPrint(t, now) && (t.source_text || t.items || t.prompt_el) && (t.mode || 'hand') !== 'keyboard');
 }
 const DAY_ACC = ['неділю', 'понеділок', 'вівторок', 'середу', 'четвер', 'пʼятницю', 'суботу'];
 export function opensText(t) {
@@ -63,11 +63,16 @@ export function isDelayed(submitted, now = new Date()) {
   return now - due > 60 * 60 * 1000;
 }
 
-// Що показати в головній картці.
+// Пропущене не накопичується (рішення учня 28.12): день завдання минув, тож воно в архіві й борг не росте.
+export const isMissed = (t, now = new Date()) => !!t?.date && t.date < isoDate(now);
+
+// Що показати в головній картці. ctx.drill — коротка вправа на сьогодні, яку ще не зроблено.
+// ctx.easy — сьогодні обрано легкий день: замість завдання дня лише коротка вправа.
 export function homeCard(ctx, now = new Date()) {
   const { tasks, seenFeedback } = ctx;
   const diag = tasks.find((t) => t.kind === 'diagnostic');
-  const lessons = tasks.filter((t) => t.kind !== 'diagnostic' && !t.optional);
+  const today = isoDate(now);
+  const lessons = tasks.filter((t) => t.kind !== 'diagnostic' && !t.optional && !isMissed(t, now) && !(ctx.easy && t.date === today)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const st = (t) => taskState(t.id, ctx);
 
   // свіжий непереглянутий відгук важливіший за все
@@ -78,6 +83,7 @@ export function homeCard(ctx, now = new Date()) {
 
   const waiting = tasks.find((t) => st(t) === 'sent' || st(t) === 'queued');
   const next = lessons.find((t) => st(t) === 'open');
+  if (ctx.drill && !(next && next.date === today)) return { kind: 'drill', task: ctx.drill, waiting };
   if (next) return { kind: 'task', task: next, waiting, locked: isLocked(next, now) };
   if (waiting) {
     const at = sentAt(waiting.id, ctx);

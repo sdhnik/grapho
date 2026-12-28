@@ -1,4 +1,5 @@
 import { stripAccents } from './greek.js';
+import { independent } from './levels.js';
 
 // Чисті розрахунки для екрана «Прогрес» (макети Progress, ProgressScrolled, ProgressDesktop, ProgressMedal).
 // texts: [{ id, at (ISO подання), kind, step, words, fb, teacher }], reading: [{ at, correct, total, rtype, looked }].
@@ -40,11 +41,14 @@ export function textScore(t) {
   return null;
 }
 
-// Прогноз письма: лише рукописні тексти з балами за пунктами (крок 4+ і симуляції), середнє останніх 3,
+// Прогноз письма (редакція 3): лише самостійні рукописні роботи — рівень С5 (сама умова), прямо вказано «без допомоги»,
+// не додаткові завдання викладача. Менше 3 таких робіт — прогнозу немає. Середнє останніх 3,
 // оцінка викладача важить удвічі; діапазон ±3, поки текстів менше 5, далі ±1.
+export const FORECAST_MIN = 3;
+export const countsForForecast = (t) => t.input !== 'keyboard' && !t.optional && independent(t.level, t.help) && textScore(t)?.scaled != null;
 export function writingForecast(texts) {
-  const list = texts.filter((t) => t.input !== 'keyboard' && textScore(t)?.scaled != null).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
-  if (!list.length) return null;
+  const list = texts.filter(countsForForecast).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  if (list.length < FORECAST_MIN) return null;
   const last = list.slice(-3);
   let sum = 0, w = 0;
   for (const t of last) {
@@ -71,7 +75,7 @@ function band(v, n) {
   return { lo, hi, n, mid: Math.round(v), verdict: lo >= 15 ? 'above' : hi < 15 ? 'below' : 'edge' };
 }
 
-// Тижневий графік: останні `weeks` тижнів до поточного. Кроки 1–3 — % від максимуму, крок 4+ — бал /25.
+// Тижневий графік: останні `weeks` тижнів до поточного. Кроки 1–4 — % від максимуму, крок 5+ — бал /25.
 export function weeklyWriting(texts, today, weeks = 6) {
   const out = [];
   let w = weekEnd(today);
@@ -82,7 +86,7 @@ export function weeklyWriting(texts, today, weeks = 6) {
     const row = byWeek[weekEnd(localDay(t.at))];
     const sc = textScore(t);
     if (!row || !sc) continue;
-    if ((t.step ?? 1) >= 4 && sc.scaled != null) row.of25.push(sc.scaled);
+    if ((t.step ?? 1) >= 5 && sc.scaled != null) row.of25.push(sc.scaled);
     else row.pct.push(sc.ratio * 100);
   }
   return out.map((x) => ({
@@ -159,10 +163,10 @@ export function medals({ texts, reading, cardAnswers, streak, writing }) {
   const card100 = cardAnswers.length >= 100 ? [...cardAnswers].sort(byAt)[99] : null;
   const bestLen = Math.max(0, ...own.map((t) => t.fb.score?.total_words ?? t.words ?? 0));
   return [
-    { id: 'long', icon: 'pen', title: 'Перший лист 80+ слів', earned: long ? localDay(long.at) : null, how: 'Напиши лист або текст від 80 слів. Тексти 80–100 слів починаються в кроці 4, з 1 березня.', now: `${bestLen} з 80 слів`, ratio: Math.min(1, bestLen / 80) },
+    { id: 'long', icon: 'pen', title: 'Перший лист 80+ слів', earned: long ? localDay(long.at) : null, how: 'Напиши лист або текст від 80 слів. Тексти 80–100 слів починаються в кроці 6, з 8 березня.', now: `${bestLen} з 80 слів`, ratio: Math.min(1, bestLen / 80) },
     { id: 'streak4', icon: 'flame', title: '4 тижні поспіль', earned: streak >= 4 ? 'так' : null, how: 'Надсилай хоч один текст щотижня чотири тижні поспіль.', now: `${streak} з 4 тижнів`, ratio: Math.min(1, streak / 4) },
     { id: 'cards100', icon: 'cards', title: '100 карток', earned: card100 ? localDay(card100.at) : null, how: 'Дай 100 відповідей у картках.', now: `${Math.min(cardAnswers.length, 100)} з 100`, ratio: Math.min(1, cardAnswers.length / 100) },
-    { id: 'pass15', icon: 'medal', title: 'Поріг 15 у письмі', earned: pass ? localDay(pass.at) : null, how: 'Набери 15 з 25 у симуляції письма. Перша симуляція у кроці 5, з 12 квітня.', now: writing ? `${writing.lo}–${writing.hi} з 25` : 'прогнозу ще немає', ratio: writing ? Math.min(1, writing.mid / 15) : 0 },
+    { id: 'pass15', icon: 'medal', title: 'Поріг 15 у письмі', earned: pass ? localDay(pass.at) : null, how: 'Набери 15 з 25 у симуляції письма. Перша контрольна робота — 14 березня.', now: writing ? `${writing.lo}–${writing.hi} з 25` : 'прогнозу ще немає', ratio: writing ? Math.min(1, writing.mid / 15) : 0 },
     { id: 'sim1', icon: 'timer', title: 'Перша симуляція', earned: sims[0] ? localDay(sims[0].at) : null, how: 'Пройди повну симуляцію письма: 45 хвилин, завдання А і Б від руки.', now: sims.length ? 'є' : 'ще не було', ratio: sims.length ? 1 : 0 },
     { id: 'read4', icon: 'book', title: 'Усі 4 типи читання', earned: types.size >= 4 ? localDay([...reading].sort(byAt).find((r, i, a) => new Set(a.slice(0, i + 1).map((x) => x.rtype)).size >= 4)?.at || reading[0].at) : null, how: 'Зроби вправи всіх 4 типів читання: правда чи ні, закінчення речень, вибір відповіді, пропуски.', now: `${types.size} з 4 типів`, ratio: types.size / 4 },
   ];

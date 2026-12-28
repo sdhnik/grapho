@@ -6,7 +6,7 @@ import { currentSim } from './sim.jsx';
 import { Icon } from '../icons.jsx';
 import { useStore } from '../hooks.js';
 import { statusCtx } from '../ctx.js';
-import { blankHref, canPrint, isLocked, opensText, reviewPending, sentAt, taskState, unapproved, weekBlanks } from '../status.js';
+import { blankHref, canPrint, isLocked, isMissed, opensText, reviewPending, sentAt, taskState, unapproved, weekBlanks } from '../status.js';
 import { feedbackFor, program, readingTasks, reviewFor, teacherFor } from '../data.js';
 import { needsReview } from '../status.js';
 import { reviewLink } from '../push.js';
@@ -18,7 +18,7 @@ import { isoDate, schedule } from '../schedule.js';
 // Практика за макетами Practice / PracticeDesktop.
 const simLine = () => {
   const s = currentSim();
-  if (!s) return 'у розкладі з кроку 5';
+  if (!s) return 'у розкладі з 14 березня';
   const [y, m, d] = s.date.split('-');
   return s.date <= isoDate(new Date()) ? 'відкрито' : `наступна ${d}.${m}`;
 };
@@ -35,7 +35,7 @@ function when(t) {
   const time = schedule().writing[d.getDay()];
   if (t.date === today) return `за розкладом: сьогодні${time ? ` о ${time}` : ''}`;
   if (t.date > today) return `відкриється: ${DAYS[d.getDay()]}, ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}${time ? ` о ${time}` : ''}`;
-  return 'пропущено, можна написати зараз';
+  return 'пропущено, можна написати за бажанням';
 }
 
 function TaskCard({ t, main }) {
@@ -72,7 +72,10 @@ export function Practice() {
   const ctx = statusCtx();
   const step = currentStep();
   const rows = ctx.tasks.map((t) => ({ t, st: taskState(t.id, ctx) }));
-  const openAll = rows.filter((r) => r.st === 'open').map((r) => r.t);
+  // Пропущене йде в архів і не стоїть попереду завдань дня
+  const undone = rows.filter((r) => r.st === 'open').map((r) => r.t);
+  const openAll = undone.filter((t) => !isMissed(t)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const missed = undone.filter((t) => isMissed(t)).reverse();
   // Обов'язкові завдання кроку (2 найближчі) і додаткові (напр. лист від викладача)
   const open = [...openAll.filter((t) => !t.optional).slice(0, 2), ...openAll.filter((t) => t.optional)];
   const mine = rows.filter((r) => r.st !== 'open').reverse();
@@ -103,6 +106,17 @@ export function Practice() {
               </div>
             ) : (
               <div class="ptask"><h3>Нових завдань немає</h3><div class="ptask-sub">Наступні зʼявляться після перевірки.</div></div>
+            )}
+            {missed.length > 0 && (
+              <details class="missed">
+                <summary>Пропущені · {missed.length}<span>наздоганяти не треба</span></summary>
+                {missed.map((t) => (
+                  <a class="orow mt-row" href={`#/write/${t.id}`}>
+                    <div class="orow-text"><div class="orow-title">{taskTitle(t)}</div><div class="orow-sub">{t.date.slice(8)}.{t.date.slice(5, 7)} · можна написати за бажанням</div></div>
+                    <span class="chev"><Icon name="chev" size={18} /></span>
+                  </a>
+                ))}
+              </details>
             )}
             <div class="sec-row"><span class="sec-label">Читання</span></div>
             <ReadTiles />
@@ -157,10 +171,11 @@ function ReadTiles() {
         const done = list.filter((t) => readResult(t.id));
         const last = done[done.length - 1];
         const res = last && readResult(last.id);
-        const open = list.find((t) => !isLocked(t) && !readResult(t.id));
+        const undone = list.filter((t) => !isLocked(t) && !readResult(t.id));
+        const open = undone.find((t) => !isMissed(t)) || undone[undone.length - 1];
         const soon = !open && list.find((t) => isLocked(t) && !readResult(t.id));
         const href = open ? `#/read/${open.id}` : last ? `#/readres/${last.id}` : null;
-        const sub = open ? 'нове завдання · ~' + open.minutes + ' хв' : soon ? when(soon) : null;
+        const sub = open ? (isMissed(open) ? 'пропущене, за бажанням' : `нове завдання · ~${open.minutes} хв`) : soon ? when(soon) : null;
         const body = (
           <>
             <div class="rt-k">Завдання {m.n}</div>

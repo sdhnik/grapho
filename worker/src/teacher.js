@@ -14,8 +14,8 @@ const ddmm = (d) => `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUT
 export function scaleFor(task = {}) {
   if (task.part === 'B' || task.kind === 'letter_b') return { max: 13, label: 'Θέμα Β: 13 μονάδες. Όριο επιτυχίας περίπου 8.', title: 'Θέμα Β' };
   if (task.kind === 'letter' || task.part === 'A') return { max: 12, label: 'Θέμα Α: 12 μονάδες. Όριο επιτυχίας περίπου 7.', title: 'Θέμα Α' };
-  if (task.step === 3) return { max: 6, label: 'Σύντομο μήνυμα: 6 μονάδες.', title: 'Σύντομο μήνυμα' };
-  return { max: 10, label: 'Άσκηση αντιγραφής: βαθμός από 0 έως 10.', title: 'Άσκηση' };
+  if (['message', 'minitext'].includes(task.kind) && task.step >= 4) return { max: 6, label: 'Σύντομο μήνυμα: 6 μονάδες.', title: 'Σύντομο μήνυμα' };
+  return { max: 10, label: 'Άσκηση: βαθμός από 0 έως 10.', title: 'Άσκηση' };
 }
 
 export function newKey() {

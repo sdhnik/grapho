@@ -348,15 +348,20 @@ describe('progress', () => {
     expect(weekStreak([...texts, T('c', '2026-12-22T10:00:00')], '2026-12-22')).toBe(3);
     expect(weekStreak([T('a', '2026-12-03T10:00:00')], '2026-12-22')).toBe(0);
   });
-  it('прогноз письма: лише бали за пунктами, викладач важить удвічі', () => {
-    expect(writingForecast([T('a', '2026-12-20', { fb: { score: { percent: 90 } } })])).toBe(null);
-    const f = writingForecast([
-      T('a', '2027-03-05', { fb: { score: { points: 6, max: 12 } } }),
-      T('b', '2027-03-07', { fb: { score: { points: 8, max: 12 } }, teacher: { score: 9, max: 12 } }),
-    ]);
-    expect(f.n).toBe(2);
-    expect(f.lo).toBeLessThan(f.hi);
-    expect(f.mid).toBe(Math.round((12.5 + 18.75 * 2) / 3));
+  const own = { level: 5, help: 'none', step: 6 };
+  it('прогноз письма: лише самостійні роботи, від трьох, викладач важить удвічі', () => {
+    const list = [
+      T('a', '2027-03-05', { ...own, fb: { score: { points: 6, max: 12 } } }),
+      T('b', '2027-03-07', { ...own, fb: { score: { points: 8, max: 12 } }, teacher: { score: 9, max: 12 } }),
+      T('c', '2027-03-09', { ...own, fb: { score: { points: 6, max: 12 } } }),
+    ];
+    expect(writingForecast(list.slice(0, 2))).toBe(null);
+    expect(writingForecast(list)).toMatchObject({ n: 3, mid: Math.round((12.5 + 18.75 * 2 + 12.5) / 4) });
+  });
+  it('лист з допомогою, з підказками, без відповіді про допомогу або від викладача в прогноз не йде', () => {
+    const fb = { score: { points: 11, max: 12 } };
+    const bad = [{ help: 'translator' }, { help: 'dict' }, { help: null }, { level: 4 }, { optional: true }, { input: 'keyboard' }];
+    for (const x of bad) expect(writingForecast([1, 2, 3].map((n) => T(`t${n}`, `2027-03-0${n}`, { ...own, fb, ...x })))).toBe(null);
   });
   it('прогноз читання і вердикт', () => {
     const f = readingForecast(Array.from({ length: 5 }, (_, i) => ({ at: `2027-01-0${i + 1}`, correct: 7, total: 7 })));
@@ -614,5 +619,101 @@ describe('симуляції на погодженні', () => {
     const n = dueNotices({ paths: [], tasks: { [A.id]: A }, seenFeedback: null, now: new Date('2027-02-28T13:05:00Z') }).find((x) => x.kind === 'write');
     expect(n.data.url).toBe('#/sim');
     expect(JSON.stringify(n)).not.toContain('СЕКРЕТНА');
+  });
+});
+
+
+import { assess } from '../src/recall.js';
+import { canEasy, drillItems, drillSummary, hintFor } from '../src/daily.js';
+import { asksHelp, levelOf, realLevel } from '../src/levels.js';
+import { cardSeconds, dayLimit, judge } from '../src/cards.js';
+describe('відповідь із пам’яті', () => {
+  const o = (a, t) => assess([].concat(a), t).outcome;
+  it('розрізняє наголос, правопис, граматику й непригадане', () => {
+    expect(o('το νερό', 'Το νερό.')).toBe('correct');
+    expect(o('το νερό', 'το νερο')).toBe('accent');
+    expect(o('η οικογένειά μου', 'η οικογένεια μου')).toBe('accent');
+    expect(o('το σπίτι', 'το σπήτι')).toBe('spelling');
+    expect(o('η δουλειά', 'η δουλιά')).toBe('spelling');
+    expect(o('το σπίτι', 'σπίτι')).toBe('grammar');
+    expect(o('τα φώτα', 'το φώτα')).toBe('grammar');
+    expect(o('είμαι', 'είναι')).toBe('grammar');
+    expect(o('Τρώμε στο σπίτι.', 'τρώω στο σπίτι')).toBe('grammar');
+    expect(o('το σπίτι', 'το αυτοκίνητο')).toBe('not_recalled');
+    expect(o('το σπίτι', ' ')).toBe('not_recalled');
+  });
+  it('бере найближчий із прийнятних варіантів', () => {
+    expect(assess(['Πίνω καφέ το πρωί.', 'Το πρωί πίνω καφέ.'], 'το πρωι πίνω καφέ')).toEqual({ outcome: 'accent', target: 'Το πρωί πίνω καφέ.' });
+  });
+  it('підказка не розкриває слова', () => {
+    expect(hintFor('το σπίτι')).toBe('τ· σ····');
+  });
+  it('підсумок не плутає «з підказкою» із «самостійно»', () => {
+    const a = [{ outcome: 'correct' }, { outcome: 'accent' }, { outcome: 'correct', hint: true }, { outcome: 'not_recalled' }];
+    expect(drillSummary(a)).toMatchObject({ total: 4, own: 2, hinted: 1, lost: 1, clean: 1, accent: 1 });
+  });
+});
+describe('рівні й легкий день', () => {
+  it('допомога знижує фактичний рівень', () => {
+    expect([realLevel(5, 'none'), realLevel(5, 'dict'), realLevel(5, 'translator'), realLevel(4, 'sample')]).toEqual([5, 4, 1, 0]);
+    expect([levelOf({ kind: 'copy' }), levelOf({ kind: 'accents' }), levelOf({ kind: 'minitext', level: 2 }), levelOf({ kind: 'letter' })]).toEqual([0, 1, 2, null]);
+    expect([asksHelp({ kind: 'copy' }), asksHelp({ kind: 'minitext' })]).toEqual([false, true]);
+  });
+  it('легкий день — до двох на тиждень', () => {
+    expect(canEasy(['2027-01-04'], '2027-01-06')).toBe(true);
+    expect(canEasy(['2027-01-04', '2027-01-05'], '2027-01-06')).toBe(false);
+    expect(canEasy(['2027-01-04', '2027-01-05'], '2027-01-11')).toBe(true);
+    expect(drillItems({ items: [1, 2, 3, 4, 5] }, true)).toEqual([1, 2, 3]);
+  });
+});
+describe('Головна: пропущене не накопичується', () => {
+  const tasks = ['2026-12-31', '2027-01-07', '2027-01-09'].map((d) => ({ id: `${d}-1`, date: d, kind: 'copy', step: 1 }));
+  const ctx = (x = {}) => ({ tasks, textFor: () => null, feedbackFor: () => null, queuedIds: [], sentLocal: {}, seenFeedback: {}, ...x });
+  it('7 січня показує завдання 7 січня, а не 31 грудня', () => {
+    expect(homeCard(ctx(), new Date('2027-01-07T11:30:00')).task.id).toBe('2027-01-07-1');
+    expect(homeCard(ctx(), new Date('2027-01-02T15:30:00')).task.id).toBe('2027-01-07-1');
+  });
+  it('коротка вправа — лише коли немає завдання дня; легкий день прибирає завдання дня', () => {
+    const drill = { id: 'K', kind: 'drill' };
+    expect(homeCard(ctx({ drill }), new Date('2027-01-04T10:00:00')).kind).toBe('drill');
+    expect(homeCard(ctx({ drill }), new Date('2027-01-07T10:00:00')).kind).toBe('task');
+    expect(homeCard(ctx({ drill, easy: true }), new Date('2027-01-07T10:00:00')).kind).toBe('drill');
+    expect(homeCard(ctx({ easy: true }), new Date('2027-01-07T12:00:00')).task.id).toBe('2027-01-09-1');
+  });
+});
+describe('картки: час і вид помилки', () => {
+  const f = formulaCards().find((c) => c.id === 'f-letter-thanks-host');
+  it('помилка в наголосі не скидає рівень формули', () => {
+    expect(judge(f, "Σ' ευχαριστω για τη φιλοξενία!")).toEqual({ ok: false, outcome: 'accent', near: true });
+    expect(judge(f, 'γεια')).toMatchObject({ outcome: 'not_recalled', near: false });
+    expect(judge({ kind: 'accent', correct: 'Κάθε' }, 'Καθε')).toMatchObject({ ok: false, near: false });
+    const log = (x) => replay([{ c: 'a', ok: true, at: '2027-01-01T10:00:00' }, { c: 'a', ok: true, at: '2027-01-02T10:00:00' }, { c: 'a', ok: false, ...x, at: '2027-01-05T10:00:00' }]).a;
+    expect(log({ near: true })).toMatchObject({ level: 2, due: '2027-01-06' });
+    expect(log({})).toMatchObject({ level: 0, due: '2027-01-06' });
+  });
+  it('довгі картки зменшують кількість, щоб лишитися в 4 хвилинах', () => {
+    const day = (sec) => Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, at: new Date(new Date('2027-01-03T10:00:00').getTime() + i * sec * 1000).toISOString() }));
+    expect(cardSeconds(day(48))).toBe(48);
+    expect(dayLimit(day(48))).toBe(5);
+    expect(dayLimit(day(15))).toBe(8);
+    expect(dayLimit([])).toBe(8);
+  });
+  it('не більше двох нових формул на день', () => {
+    const s = sessionFor(formulaCards(), {}, '2027-01-04', 8, null, 2);
+    expect(s.fresh.length).toBe(2);
+    const st = Object.fromEntries(s.fresh.map((c) => [c.id, { level: 1, seen: 1, last: '2027-01-04', due: '2027-01-05' }]));
+    expect(sessionFor(formulaCards(), st, '2027-01-04', 8, null, 2).fresh.length).toBe(0);
+  });
+});
+describe('нагадування про коротку вправу', () => {
+  const now = new Date('2027-01-04T17:05:00Z'); // 19:05 у Нікосії
+  const daily = { '2027-01-04-K': { id: '2027-01-04-K', date: '2027-01-04', kind: 'drill', title_uk: 'Слова', minutes: 7 } };
+  it('одне повідомлення на вправу й картки', () => {
+    const n = dueNotices({ paths: [], tasks: {}, daily, now });
+    expect(n.length).toBe(1);
+    expect(n[0].data.url).toBe('#/drill/2027-01-04-K');
+  });
+  it('вправу зроблено — лишаються картки', () => {
+    expect(dueNotices({ paths: ['daily/results/2027-01-04-K-phone.json'], tasks: {}, daily, now }).map((n) => n.kind)).toEqual(['cards']);
   });
 });

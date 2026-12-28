@@ -9,6 +9,8 @@ import { goBack, local, navReplace, setLocal } from '../hooks.js';
 import { enqueue } from '../queue.js';
 import { BUILD, DEVICE } from '../gh.js';
 import { countWords } from '../greek.js';
+import { HelpSheet } from './help.jsx';
+import { asksHelp, levelOf } from '../levels.js';
 import { nWords, plural } from '../plural.js';
 import { nextCheck, hhmm } from '../schedule.js';
 
@@ -89,7 +91,7 @@ function Confirm({ title, rows, note, onSend, onBack, busy }) {
 
 const checkAt = () => hhmm(nextCheck(new Date()));
 
-async function submit(task, d, payload) {
+async function submit(task, d, payload, help) {
   const now = new Date().toISOString();
   await enqueue({
     id: task.id,
@@ -106,6 +108,8 @@ async function submit(task, d, payload) {
       device: DEVICE,
       app: BUILD,
       ...(task.clean_of ? { clean_of: task.clean_of } : {}),
+      ...(levelOf(task) != null ? { level: levelOf(task) } : {}),
+      ...(help ? { help } : {}),
       ...payload,
     },
   });
@@ -125,18 +129,20 @@ export function TypeSentences({ task }) {
   useEffect(() => {
     if (wide()) refs.current[cur]?.focus();
   }, []);
-  const send = async () => {
+  const [ask, setAsk] = useState(false);
+  const goSend = () => { setConfirm(false); return asksHelp(task) ? setAsk(true) : send(null); };
+  const send = async (help) => {
     setBusy(true);
     try {
       const sentences = d.answers.map((a) => a.trim());
-      await submit(task, d, { sentences, text: sentences.filter(Boolean).join('\n'), words: countWords(sentences.join(' ')) });
+      await submit(task, d, { sentences, text: sentences.filter(Boolean).join('\n'), words: countWords(sentences.join(' ')) }, help);
       clear();
     } catch (e) {
       console.warn(e);
       setBusy(false);
     }
   };
-  const trySend = () => (done < items.length ? setConfirm(true) : send());
+  const trySend = () => (done < items.length ? setConfirm(true) : goSend());
   return (
     <div class="ty-wrap">
       <Head task={task} sub={[`крок ${task.step ?? 2}`, task.lesson ? `урок ${task.lesson}` : null, 'клавіатура'].filter(Boolean).join(' · ')} timer={<Timer started={d.started} minutes={task.minutes || 15} />} />
@@ -176,12 +182,13 @@ export function TypeSentences({ task }) {
           <button class="btn" onClick={trySend} disabled={busy || !done}><span class="ty-ph">Надіслати</span><span class="ty-pc">Надіслати на перевірку</span></button>
         </div>
       </main>
+      {ask && <HelpSheet onSend={send} onBack={() => setAsk(false)} busy={busy} />}
       {confirm && (
         <Confirm
           title="Надіслати на перевірку?"
           rows={[[`${done} з ${items.length}`, 'речень написано. Порожні речення рахуються як помилки.']]}
           note={`Відгук прийде приблизно о ${checkAt()}. Після надсилання текст не редагується.`}
-          onSend={send}
+          onSend={goSend}
           onBack={() => setConfirm(false)}
           busy={busy}
         />
@@ -209,10 +216,12 @@ export function TypeText({ task }) {
   const toggle = (i) => save({ checked: d.checked.includes(i) ? d.checked.filter((x) => x !== i) : [...d.checked, i] });
   const grow = (el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } };
   useEffect(() => { refs.current.forEach(grow); if (wide()) refs.current[0]?.focus(); }, []);
-  const send = async () => {
+  const [ask, setAsk] = useState(false);
+  const goSend = () => { setConfirm(false); return asksHelp(task) ? setAsk(true) : send(null); };
+  const send = async (help) => {
     setBusy(true);
     try {
-      await submit(task, d, { text, paragraphs: labels.map((l, i) => ({ label: l, text: d.parts[i].trim() })), points_checked: d.checked, words });
+      await submit(task, d, { text, paragraphs: labels.map((l, i) => ({ label: l, text: d.parts[i].trim() })), points_checked: d.checked, words }, help);
       clear();
     } catch (e) {
       console.warn(e);
@@ -221,7 +230,7 @@ export function TypeText({ task }) {
   };
   const short = lo && words < lo;
   const missing = points.filter((_, i) => !d.checked.includes(i));
-  const trySend = () => (short || missing.length ? setConfirm(true) : send());
+  const trySend = () => (short || missing.length ? setConfirm(true) : goSend());
   const sub = [`крок ${task.step}`, task.genre, task.words_range ? `${lo}–${hi} слів` : null].filter(Boolean).join(' · ');
   const handHref = `#/write/${encodeURIComponent(task.id)}?hand=1`;
   const Mode = () => (
@@ -294,6 +303,7 @@ export function TypeText({ task }) {
         </div>
       </main>
       <div class="ty-send ty-ph-only"><button class="btn block" onClick={trySend} disabled={busy || !words}>Надіслати на перевірку</button></div>
+      {ask && <HelpSheet onSend={send} onBack={() => setAsk(false)} busy={busy} />}
       {confirm && (
         <Confirm
           title="Надіслати на перевірку?"
@@ -302,7 +312,7 @@ export function TypeText({ task }) {
             ...(missing.length ? [[`${d.checked.length}/${points.length}`, `пункти відмічено. Не відмічено: ${missing.join('; ')}.`]] : []),
           ]}
           note={`Відгук прийде приблизно о ${checkAt()}. Після надсилання текст не редагується.`}
-          onSend={send}
+          onSend={goSend}
           onBack={() => setConfirm(false)}
           busy={busy}
         />

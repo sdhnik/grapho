@@ -8,6 +8,10 @@ import { stepFor } from '../program.js';
 import { GROUPS, challengeProgress, medals, weekEnd, readingForecast, stepProgress, topErrors, weekStreak, weeklyReading, weeklyWriting, writingForecast } from '../progress.js';
 import { readResult } from './read.jsx';
 import { nDays } from './ui.jsx';
+import { levelOf } from '../levels.js';
+import { helpOf } from '../data.js';
+import { countsForForecast, FORECAST_MIN } from '../progress.js';
+import { drillResults } from '../data.js';
 const DS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const MONTHS_S = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
 const fmtShort = (d) => `${DS[d.getDay()]}, ${d.getDate()} ${MONTHS_S[d.getMonth()]}`;
@@ -27,7 +31,7 @@ export function progressData() {
     .map((t) => {
       const tx = textFor(t.id);
       const at = tx?.submitted_at || sentLocal()[t.id] || null;
-      return { id: t.id, kind: t.kind, step: t.step, words: tx?.words, input: tx?.input, at, body: fbs[t.id]?.transcript || tx?.text || '', fb: fbs[t.id] || null, teacher: teacherFor(t.id), task: t };
+      return { id: t.id, kind: t.kind, step: t.step, words: tx?.words, input: tx?.input, level: tx?.level ?? levelOf(t), help: helpOf(t.id), optional: !!t.optional, at, body: fbs[t.id]?.transcript || tx?.text || '', fb: fbs[t.id] || null, teacher: teacherFor(t.id), task: t };
     })
     .filter((t) => t.at);
   const reading = readingTasks().map((t) => readResult(t.id)).filter(Boolean);
@@ -39,7 +43,7 @@ export function progressData() {
     if (k?.startsWith('grapho.cardlog.')) for (const a of local(k.slice(7), []) || []) { const kk = `${a.id}|${a.at}`; if (!seen.has(kk)) { seen.add(kk); cardAnswers.push(a); } }
   }
   const today = isoDate(new Date());
-  const streak = weekStreak(texts, today);
+  const streak = weekStreak([...texts, ...drillResults().map((r) => ({ at: r.at }))], today);
   const writing = writingForecast(texts.filter((t) => t.fb));
   const read = readingForecast(reading);
   return { texts, reading, cardAnswers, today, streak, writing, read, medals: medals({ texts, reading, cardAnswers, streak, writing }) };
@@ -48,12 +52,15 @@ export function progressData() {
 const VERDICT = { above: 'вище порогу', edge: 'на межі порогу', below: 'нижче порогу' };
 
 function Forecast({ writing, read, texts, reading }) {
-  const hand = texts.filter((t) => t.fb && t.input !== 'keyboard' && t.fb.score?.points != null).length;
+  const hand = texts.filter((t) => t.fb && countsForForecast(t)).length;
+  const helped = texts.some((t) => ['translator', 'sample'].includes(t.help) && t.fb?.score?.points != null);
   const teacher = texts.filter((t) => t.teacher?.score != null).sort((a, b) => (b.teacher.at || '').localeCompare(a.teacher.at || ''))[0];
   const note = [
-    writing || read
-      ? `Лише листи від руки (${hand}) і читання без перекладу (${reading.length})${(writing?.n ?? 0) < 5 || (read?.n ?? 0) < 5 ? ', тож діапазон поки широкий' : ''}.`
-      : 'Прогноз письма з’явиться з кроку 4, коли будуть листи з балами. Читання — після перших вправ 31.12.',
+    writing
+      ? `Лише самостійні листи від руки (${hand}).`
+      : `Прогноз письма зʼявиться після ${FORECAST_MIN} самостійних листів без підказок і допомоги; зараз їх ${hand}.`,
+    read ? ` Читання без перекладу: ${reading.length}.` : ' Читання — після перших вправ 31.12.',
+    helped ? ' Листи, написані з допомогою, зберігають оцінку, але в прогноз не йдуть.' : '',
     teacher ? ` Викладач: ${teacher.teacher.score}/${teacher.teacher.max} за «${teacher.task.title_uk}».` : '',
   ].join('');
   const col = (title, f, empty) => (
@@ -67,7 +74,7 @@ function Forecast({ writing, read, texts, reading }) {
     <section class="hero pg-hero">
       <div class="pg-hero-top"><b>Прогноз на іспит</b><span>поріг 15/25</span></div>
       <div class="pg-fcs">
-        {col('Письмо', writing, 'з кроку 4')}
+        {col('Письмо', writing, `${hand} з ${FORECAST_MIN} робіт`)}
         {col('Читання', read, 'з 31 грудня')}
       </div>
       <p class="pg-note">{note}</p>
@@ -101,12 +108,12 @@ function Weekly({ texts, reading, today }) {
       {tab === 'w' ? (
         <div class="pg-chart">
           <div class="pg-part">
-            <div class="pg-cap">Кроки 1–3 · % від максимуму</div>
+            <div class="pg-cap">Кроки 1–4 · % від максимуму</div>
             <div class="pg-bars">{bars(pct, (x) => x.pct, 100, 'pct')}</div>
           </div>
           {s4.length > 0 && (
             <div class="pg-part s4">
-              <div class="pg-cap acc">Крок 4 · бал /25</div>
+              <div class="pg-cap acc">З кроку 5 · бал /25</div>
               <div class="pg-bars thr">{bars(s4, (x) => x.of25, 25, 'pts', true)}<em style={{ bottom: `${22 + 150 * 0.6}px` }}><b>поріг 15</b></em></div>
             </div>
           )}
@@ -119,7 +126,7 @@ function Weekly({ texts, reading, today }) {
           </div>
         </div>
       )}
-      <p class="pg-foot">{any ? (tab === 'w' ? 'До кроку 4 — частка правильних слів і речень. З кроку 4 — бал /25.' : 'Частка правильних відповідей, переведена в /25.') : tab === 'w' ? 'Стовпчики з’являться після перших відгуків.' : 'Перші вправи з читання відкриються 31 грудня.'}</p>
+      <p class="pg-foot">{any ? (tab === 'w' ? 'До кроку 5 — частка правильних слів і речень. З кроку 5 — бал /25.' : 'Частка правильних відповідей, переведена в /25.') : tab === 'w' ? 'Стовпчики з’являться після перших відгуків.' : 'Перші вправи з читання відкриються 31 грудня.'}</p>
     </section>
   );
 }

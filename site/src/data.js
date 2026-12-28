@@ -6,7 +6,7 @@ import { correctedText } from './marks.js';
 import { setReviewSource } from './status.js';
 import { lockTime } from './schedule.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-(?:new|archive)\.json|challenges\/[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-(?:new|archive)\.json|challenges\/[^/]+\.json|daily\/(?:results\/)?[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -65,6 +65,8 @@ export const profile = () => fileData('state/profile.json');
 export const feedbackFor = (id) => fileData(`feedback/${id}.json`);
 export const teacherFor = (id) => fileData(`teacher/${id}.json`);
 export const textFor = (id) => fileData(`texts/${id}/text.json`);
+// Чим користувався учень: з text.json (питає застосунок) або з відгуку (уточнено пізніше).
+export const helpOf = (id) => feedbackFor(id)?.help?.kind || textFor(id)?.help || null;
 export const pagesOf = (id) =>
   Object.keys(snap.tree)
     .filter((p) => p.startsWith(`texts/${id}/page-`))
@@ -83,9 +85,10 @@ const withReview = (t) => {
   if (lock && r.saved_at && new Date(r.saved_at) > lock) return t;
   return { ...t, ...e, edited_by_teacher: true, edited_at: r.saved_at || null };
 };
+// Вівторкове завдання від руки лежить у daily/ (викладачці не йде), але далі це звичайний текст із відгуком.
 export function tasks() {
   return Object.entries(snap.files)
-    .filter(([p]) => p.startsWith('tasks/'))
+    .filter(([p, f]) => p.startsWith('tasks/') || (/^daily\/[^/]+\.json$/.test(p) && f.data?.kind !== 'drill'))
     .map(([, f]) => withReview(f.data))
     .filter((t) => t && t.id && !t.pilot && t.kind !== 'sim')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
@@ -95,9 +98,9 @@ const CLEAN_KINDS = ['message', 'minitext', 'letter'];
 export const canClean = (t) => !!t && CLEAN_KINDS.includes(t.kind) && !t.clean_of;
 export const cleanId = (id) => `${id}-c`;
 export function taskById(id) {
-  const t = withReview(fileData(`tasks/${id}.json`));
+  const t = withReview(fileData(`tasks/${id}.json`)) || fileData(`daily/${id}.json`);
   if (t || !id || !id.endsWith('-c')) return t;
-  const base = fileData(`tasks/${id.slice(0, -2)}.json`);
+  const base = fileData(`tasks/${id.slice(0, -2)}.json`) || fileData(`daily/${id.slice(0, -2)}.json`);
   if (!canClean(base)) return null;
   const { date, ...rest } = base;
   return {
@@ -110,6 +113,20 @@ export function taskById(id) {
     prefill: correctedText(feedbackFor(base.id)),
   };
 }
+// Короткі вправи (drill) і легкі дні; результати кожен пристрій пише у свій файл.
+export const drills = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => /^daily\/[^/]+\.json$/.test(p))
+    .map(([, f]) => f.data)
+    .filter((t) => t?.id && t.kind === 'drill')
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+export const drillById = (id) => fileData(`daily/${id}.json`);
+export const drillResults = () =>
+  Object.entries(snap.files)
+    .filter(([p]) => p.startsWith('daily/results/'))
+    .map(([, f]) => f.data)
+    .filter((r) => r?.id);
+export const treeSha = (path) => snap.tree[path] || null;
 export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || null;
 
 // Читання

@@ -10,6 +10,8 @@ import { statusCtx } from '../ctx.js';
 import { blankHref as blankLink, canPrint, isLocked, opensText, reviewOf, taskState } from '../status.js';
 import { stripAccents } from '../greek.js';
 import { local } from '../hooks.js';
+import { HandTimer, HelpSheet, stopTimer, timerSeconds } from './help.jsx';
+import { asksHelp, levelOf } from '../levels.js';
 
 // Бланк надруковано раніше, ніж викладач змінив завдання
 export const reprint = (t) => { const p = local('printed', {})[t.code || t.id]; return !!(t.edited_at && p && p < t.edited_at); };
@@ -43,6 +45,7 @@ export function Write({ id, q }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [showTr, setShowTr] = useState(false);
+  const [ask, setAsk] = useState(false);
   const input = useRef();
   const started = useRef(new Date().toISOString());
 
@@ -105,6 +108,7 @@ export function Write({ id, q }) {
         const blob = await compress(f);
         out.push({ blob, url: URL.createObjectURL(blob) });
       }
+      stopTimer(id); // фото зроблено, отже письмо закінчено
       setPages((p) => [...p, ...out]);
     } catch (x) {
       console.warn(x);
@@ -131,7 +135,8 @@ export function Write({ id, q }) {
     setPages((p) => p.filter((_, j) => j !== i));
   }
 
-  async function send() {
+  const trySend = () => (asksHelp(task) ? setAsk(true) : send(null));
+  async function send(help) {
     setBusy(true);
     setErr(null);
     try {
@@ -148,6 +153,9 @@ export function Write({ id, q }) {
           ...(task.clean_of ? { clean_of: task.clean_of } : {}),
           pages: pages.map((_, i) => `page-${i + 1}.jpg`),
           started_at: started.current,
+          ...(timerSeconds(stopTimer(id)) != null ? { write_seconds: timerSeconds(stopTimer(id)) } : {}),
+          ...(levelOf(task) != null ? { level: levelOf(task) } : {}),
+          ...(help ? { help } : {}),
           submitted_at: now,
           device: DEVICE,
           app: BUILD,
@@ -202,6 +210,7 @@ export function Write({ id, q }) {
                 <a class="btn sm" href={blankHref} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={16} />Передрукувати</a>
               </div>
             )}
+            <HandTimer id={id} minutes={task.minutes || 15} stopped={pages.length > 0} />
             <p class="panel-intro">{task.instructions_uk || HINT[task.kind] || ''}</p>
             <div class="steps">
               <div class="s"><span class={`num${pages.length ? ' on' : ''}`}>{pages.length ? <Icon name="check" size={16} width={2.6} /> : '1'}</span><div><b>{diag ? 'Роздрукуй бланк D-01' : 'Візьми бланк'}</b><div class="d">{diag ? 'Текст уже надрукований зверху, під ним лінії для письма.' : 'Бланк з мітками по кутах або будь-який аркуш у лінію.'}</div></div></div>
@@ -226,7 +235,7 @@ export function Write({ id, q }) {
               {pages.length ? (
                 <>
                   <button class="btn secondary" onClick={() => input.current.click()} disabled={busy}><Icon name="camera" size={18} />Ще фото</button>
-                  <button class="btn" onClick={send} disabled={busy}><Icon name="send" size={18} />{busy ? 'Хвилинку…' : 'Надіслати'}</button>
+                  <button class="btn" onClick={trySend} disabled={busy}><Icon name="send" size={18} />{busy ? 'Хвилинку…' : 'Надіслати'}</button>
                 </>
               ) : (
                 <>
@@ -235,6 +244,7 @@ export function Write({ id, q }) {
                 </>
               )}
             </div>
+            {ask && <HelpSheet onSend={(h) => send(h)} onBack={() => setAsk(false)} busy={busy} />}
             {!isPhone() && !pages.length && <p class="panel-note">Фото зручніше робити телефоном: відкрий це завдання там. На ПК можна вибрати готовий файл.</p>}
           </div>
         </div>
