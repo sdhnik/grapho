@@ -4,7 +4,7 @@ import { isWorkday, lockDay, workdayOnOrBefore } from './holidays.js';
 import { dueNotices } from './notices.js';
 import { createShare, getShare, gone, newKey, page, scaleFor } from './teacher.js';
 import { DEMO, createReview, editableField, getReview, needsReview, reviewPage, studentTitle } from './review.js';
-import { botName, createInvite, getStudent, getTeacher, gradeMessage, handleUpdate, hasBot, hookSecret, reminderMessage, reviewMessage, tg } from './tg.js';
+import { bizReady, botName, createInvite, getBiz, getStudent, getTeacher, gradeMessage, gradeMessageMe, handleUpdate, hasBot, hookSecret, reminderMessage, reminderMessageMe, reviewMessage, reviewMessageMe, tg } from './tg.js';
 import { nicosia } from './notices.js';
 
 const ORIGIN = 'https://grapho.sdhnik.workers.dev';
@@ -241,14 +241,33 @@ async function pendingReview(env, paths, read, tasks, program, now, profile) {
 
 // Журнал повідомлень викладачці (рішення учня 24.12): що й коли бот надіслав і чи прийняв Telegram.
 // Telegram не каже, чи повідомлення прочитано, тож журнал цього не обіцяє.
-async function teacherSend(env, chat, kind, items, text) {
+async function bizStatus(env, t) {
+  const b = await getBiz(env);
+  return b ? { can_reply: b.can_reply, at: b.at, window: !!(await bizReady(env, t)) } : null;
+}
+
+async function teacherSend(env, chat, kind, items, text, meText) {
   const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: studentTitle(t) })) };
-  try {
-    await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
-    entry.ok = true;
-  } catch (e) {
-    entry.ok = false;
-    entry.error = String(e.message || e).slice(0, 200);
+  // Спершу від акаунту учня (якщо підключено й викладачка писала за добу), інакше від бота (рішення учня 28.12)
+  const biz = meText ? await bizReady(env, { chat_id: chat }).catch(() => null) : null;
+  if (biz) {
+    try {
+      await tg(env, 'sendMessage', { business_connection_id: biz.id, chat_id: chat, text: meText, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+      entry.ok = true;
+      entry.via = 'me';
+    } catch (e) {
+      entry.meError = String(e.message || e).slice(0, 200);
+    }
+  }
+  if (!entry.ok) {
+    try {
+      await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+      entry.ok = true;
+      entry.via = 'bot';
+    } catch (e) {
+      entry.ok = false;
+      entry.error = String(e.message || e).slice(0, 200);
+    }
   }
   const log = (await env.KV.get('tg:log', 'json')) || [];
   log.unshift(entry);
@@ -285,7 +304,7 @@ export async function autoReview(env, ctx, force = false) {
   for (const t of pending) if (force || !(await env.KV.get(`rvsent:${t.id}:${t.ver}`))) fresh.push(t);
   if (!fresh.length) return 0;
   const { key } = await createReview(env.KV, pending.map((t) => t.id));
-  await teacherSend(env, teacher.chat_id, 'review', pending, reviewMessage(pending, `${ORIGIN}/r/${key}`, fresh.length < pending.length));
+  await teacherSend(env, teacher.chat_id, 'review', pending, reviewMessage(pending, `${ORIGIN}/r/${key}`, fresh.length < pending.length), reviewMessageMe(pending, `${ORIGIN}/r/${key}`));
   for (const t of fresh) await env.KV.put(`rvsent:${t.id}:${t.ver}`, '1', { expirationTtl: 60 * 86400 });
   await env.KV.put('tg:last', JSON.stringify({ at: now.toISOString(), ids: pending.map((t) => t.id) }));
   return fresh.length;
@@ -309,7 +328,7 @@ export async function remindReview(env, ctx) {
   const hm = first.minutes < 24 * 60 ? `${Math.floor(first.minutes / 60)}:${String(first.minutes % 60).padStart(2, '0')}` : null;
   const until = hm && (first.date === nz.date ? hm : `${DAY_EL[new Date(`${first.date}T12:00:00Z`).getUTCDay()]} ${hm}`);
   const { key } = await createReview(env.KV, pending.map((t) => t.id));
-  await teacherSend(env, teacher.chat_id, 'remind', pending, reminderMessage(pending, `${ORIGIN}/r/${key}`, until));
+  await teacherSend(env, teacher.chat_id, 'remind', pending, reminderMessage(pending, `${ORIGIN}/r/${key}`, until), reminderMessageMe(pending, `${ORIGIN}/r/${key}`, until));
   return pending.length;
 }
 
@@ -419,7 +438,7 @@ export default {
         if (!teacher) tgSent = 'no-teacher';
         else {
           const task = await readFile(env, `tasks/${b.id}.json`).catch(() => null);
-          tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task || { id: b.id }], gradeMessage(task || { id: b.id }, link, s.exp)).then(() => 'sent', () => 'error');
+          tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task || { id: b.id }], gradeMessage(task || { id: b.id }, link, s.exp), gradeMessageMe(task || { id: b.id }, link, s.exp)).then(() => 'sent', () => 'error');
         }
       }
       return json(req, { ...s, url: link, tg: tgSent });
@@ -448,7 +467,7 @@ export default {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);
       if (!hasBot(env)) return json(req, { bot: false });
       const t = await getTeacher(env);
-      return json(req, { bot: true, username: await botName(env).catch(() => null), teacher: t ? { name: t.name, at: t.at } : null, last: await env.KV.get('tg:last', 'json'), log: (await env.KV.get('tg:log', 'json')) || [], remindToday: await env.KV.get(`tgremind:${nicosia(new Date()).date}`) });
+      return json(req, { bot: true, username: await botName(env).catch(() => null), teacher: t ? { name: t.name, at: t.at } : null, last: await env.KV.get('tg:last', 'json'), log: (await env.KV.get('tg:log', 'json')) || [], biz: await bizStatus(env, t), remindToday: await env.KV.get(`tgremind:${nicosia(new Date()).date}`) });
     }
     if (url.pathname === '/tg/invite' && req.method === 'POST') {
       if (!(await authorized(req, env))) return json(req, { error: 'auth' }, 401);

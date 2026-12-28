@@ -49,15 +49,19 @@ export function teacherItem(x) {
     ? items[0].title || [TASK_KIND[items[0].kind] || 'завдання', day(items[0].date)].filter(Boolean).join(' ')
     : items.length > 1 ? `${items.length} ${plural(items.length, 'завдання', 'завдання', 'завдань')} тижня` : T_KIND[x.kind] || x.kind;
   const days = items.length > 1 ? items.map((i) => day(i.date)).filter(Boolean) : [];
-  const steps = [['ok', 'Бот надіслав', hm(x.at)], x.ok ? ['ok', 'Telegram прийняв', hm(x.at)] : ['fail', 'Telegram', '—', 'не прийняв']];
+  // via: 'me' — від вашого акаунту у ваш чат із викладачкою, 'bot' — від бота (рішення учня 28.12)
+  const steps = x.via === 'me'
+    ? [['ok', 'Від вас, у ваш чат', hm(x.at)], ['ok', 'Telegram прийняв', hm(x.at)]]
+    : [['ok', 'Бот надіслав', hm(x.at)], x.ok ? ['ok', 'Telegram прийняв', hm(x.at)] : ['fail', 'Telegram', '—', 'не прийняв']];
   const meta = !x.ok && x.error ? [['Відповідь', `Telegram: ${x.error}`]] : [];
+  if (x.meError) meta.push(['Від вас не вдалося', `Telegram: ${x.meError}`]);
   const alert = !x.ok && BLOCKED.test(x.error || '') ? { text: 'Викладачка, схоже, зупинила бота. Надішліть нове запрошення.', action: 'Запросити', kind: 'tg-teacher' } : null;
   return {
     key: x.at,
     at: x.at,
     icon: T_ICON[x.kind] || 'bell',
     title,
-    sub: [T_KIND[x.kind] || x.kind, hm(x.at), days.length ? days.join(', ') : ''].filter(Boolean).join(' · '),
+    sub: [T_KIND[x.kind] || x.kind, x.via === 'me' ? 'від вас' : '', hm(x.at), days.length ? days.join(', ') : ''].filter(Boolean).join(' · '),
     status: x.ok ? 'ok' : 'fail',
     steps,
     meta,
