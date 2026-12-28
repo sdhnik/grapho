@@ -353,6 +353,15 @@ export async function printNotice(env, ctx) {
   return need.length;
 }
 
+async function dataCtx(env, now = new Date()) {
+  const tree = await gh(env, '/git/trees/main?recursive=1');
+  const paths = tree.tree.filter((t) => t.type === 'blob').map((t) => t.path);
+  const read = (p) => (paths.includes(p) ? readFile(env, p).catch(() => null) : null);
+  const taskPaths = paths.filter((p) => /^tasks\/[^/]+\.json$/.test(p));
+  const tasks = Object.fromEntries(await Promise.all(taskPaths.map(async (p) => [p.slice(6, -5), await read(p)])));
+  return { paths, read, tasks, program: await read('program.json'), profile: await read('state/profile.json'), now };
+}
+
 // Раз на 15 хв: відгук готовий, час писати.
 export async function tick(env, now = new Date()) {
   const ctx = await dataCtx(env, now);

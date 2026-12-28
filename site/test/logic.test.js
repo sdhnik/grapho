@@ -616,3 +616,29 @@ describe('симуляції на погодженні', () => {
     expect(JSON.stringify(n)).not.toContain('СЕКРЕТНА');
   });
 });
+
+describe('сервер: tick працює від початку до кінця', () => {
+  it('tick із підробленими GitHub, KV і Telegram не падає й надсилає «Час писати»', async () => {
+    const { tick } = await import('../../worker/src/index.js');
+    const store = new Map([['tg:student', JSON.stringify({ chat_id: 1 })]]);
+    const KV = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async () => ({ keys: [], list_complete: true }) };
+    const b64 = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    const files = { 'tasks/2026-12-31-1.json': { id: '2026-12-31-1', date: '2026-12-31', kind: 'copy', title_uk: 'Перепиши' }, 'program.json': {}, 'state/profile.json': { schedule: { writing: { 4: '11:00' } } } };
+    const sent = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, o) => {
+      url = String(url);
+      if (url.includes('/git/trees/')) return Response.json({ tree: Object.keys(files).map((path) => ({ path, type: 'blob' })) });
+      const m = url.match(/\/contents\/(.+)$/);
+      if (m) return Response.json({ content: b64(files[decodeURIComponent(m[1])]) });
+      if (url.includes('api.telegram.org')) { sent.push(JSON.parse(o.body)); return Response.json({ ok: true, result: {} }); }
+      return Response.json({});
+    };
+    try {
+      await tick({ KV, GRAPHO_DATA_TOKEN: 't', TELEGRAM_BOT_TOKEN: 'x' }, new Date('2026-12-31T09:05:00Z'));
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(sent.some((x) => x.chat_id === 1 && x.text.includes('Час писати'))).toBe(true);
+  });
+});
