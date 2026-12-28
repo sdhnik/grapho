@@ -365,7 +365,7 @@ function StepIcon({ n, state }) {
 
 const Kinds = () => (
   <ul class="fr-kinds">
-    <li><Icon name="pen" size={18} /><div><b>Час писати</b><span>у дні письма за розкладом, лише якщо текст ще не надіслано</span></div></li>
+    <li><Icon name="pen" size={18} /><div><b>Час писати</b><span>за розкладом письма й о 12:00 для коротких вправ, лише якщо ще не зроблено</span></div></li>
     <li><Icon name="cards" size={18} /><div><b>Картки</b><span>о 19:00, якщо сьогодні ще не повторено</span></div></li>
     <li><Icon name="check" size={18} /><div><b>Відгук готовий</b><span>одразу після перевірки</span></div></li>
   </ul>

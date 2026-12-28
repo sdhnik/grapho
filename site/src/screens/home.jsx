@@ -32,11 +32,12 @@ function WeekPlan() {
   const today = new Date().getDay();
   const lessons = s.lessons.map((d) => DAYN[d]).join(', ');
   const short = drills().some((t) => !t.easy);
-  const rows = [[lessons, short ? 'урок · вправа 5–8 хв' : 'урок · картки', s.lessons.includes(today)]];
+  const at = program()?.daily?.remind_at || '12:00';
+  const rows = [[lessons, short ? `урок · вправа о ${at}` : 'урок · картки', s.lessons.includes(today)]];
   const order = (d) => (+d + 6) % 7;
   for (const d of Object.keys(s.writing).sort((a, b) => order(a) - order(b))) rows.push([`${DAYN[d]}, ${s.writing[d]}`, 'текст від руки', +d === today]);
   const rest = [1, 2, 3, 4, 5, 6, 0].filter((d) => !s.lessons.includes(d) && !(d in s.writing));
-  if (rest.length) rows.push([rest.map((d) => DAYN[d]).join(', '), short ? 'короткий текст, 10–15 хв' : 'картки', rest.includes(today)]);
+  if (rest.length) rows.push([rest.map((d) => DAYN[d]).join(', '), short ? `короткий текст о ${at}` : 'картки', rest.includes(today)]);
   return (
     <div class="week-plan">
       {rows.map(([k, v, cur]) => (

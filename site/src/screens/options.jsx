@@ -194,7 +194,7 @@ function Reminders() {
   return (
     <Section title="Нагадування" order={2}>
       {banner}
-      <Toggle title="Час писати" sub="у день письма, якщо текст ще не почато" on={r.write} onChange={(v) => set('write', v)} />
+      <Toggle title="Час писати" sub="за розкладом письма; коротка вправа — о 12:00" on={r.write} onChange={(v) => set('write', v)} />
       <Toggle title="Картки на сьогодні" sub="о 19:00, якщо не пройдені" on={r.cards} onChange={(v) => set('cards', v)} />
       <Toggle title="Відгук готовий" sub="після перевірки й коли викладач поставить оцінку" on={r.feedback} onChange={(v) => set('feedback', v)} />
       {pushReady() && <PushLogRow />}
