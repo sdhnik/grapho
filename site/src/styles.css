@@ -1360,15 +1360,17 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
 .rv-sub { font-size: 13px; color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
 .rv-ch { color: #8A5A00; font-weight: 600; }
 .rv-link { display: flex; gap: 8px; }
-.rv-list { display: flex; flex-direction: column; gap: 6px; }
-.rv-item { background: #fff; border: 1.5px solid #E5D6B3; border-radius: 14px; overflow: hidden; }
-.rv-item-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px 10px 14px; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
-.rv-item-h:hover { background: #FBF5E8; }
-.rv-item-h svg { flex: none; color: var(--ink-2); }
+.rv-list { display: flex; flex-direction: column; gap: 4px; }
+.rv-item { background: rgba(255,255,255,.7); border: 1.5px solid transparent; border-radius: 12px; overflow: hidden; }
+.rv-item.open { background: #fff; border-color: #E5D6B3; }
+.rv-item-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px 7px 10px; background: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
+.rv-item:not(.open) .rv-item-h:hover { background: #fff; }
+.rv-item-h svg { flex: none; color: #6F7A7E; }
+.rv-item.open .rv-item-h svg { color: var(--ink); }
 .rv-item-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rv-item.open .rv-item-t { white-space: normal; }
-.rv-item-b { padding: 0 14px 12px; display: grid; gap: 4px; font-size: 13px; color: var(--ink); }
-.rv-item-b span { display: inline-block; min-width: 52px; color: var(--ink-2); margin-right: 8px; }
+.rv-item.open .rv-item-t { white-space: normal; font-weight: 800; }
+.rv-item-b { border-top: 1px solid #F0E6CF; padding: 6px 10px 8px; display: grid; gap: 2px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.rv-item-b span { display: inline-block; min-width: 44px; color: var(--ink-3); margin-right: 8px; }
 .rv-link input { flex: 1; min-width: 0; border: 1.5px solid #E5D6B3; border-radius: 999px; padding: 0 14px; height: 44px; font: inherit; font-size: 13px; background: #fff; color: var(--ink-2); }
 .review-card > .btn { align-self: stretch; }
 @media (min-width: 900px) { .review-card { max-width: 980px; } .review-card > .btn { align-self: flex-start; min-width: 240px; } }

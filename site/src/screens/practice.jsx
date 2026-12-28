@@ -243,7 +243,7 @@ function ReviewCard({ openTasks }) {
               <div class={`rv-item${on ? ' open' : ''}`}>
                 <button class="rv-item-h" aria-expanded={on} onClick={() => setOpen(on ? null : t.id)}>
                   <span class="rv-item-t">{taskTitle(t)}</span>
-                  <Icon name={on ? 'up' : 'chev'} size={18} width={2.2} />
+                  <Icon name={on ? 'up' : 'chev'} size={16} width={2.2} />
                 </button>
                 {on && (
                   <div class="rv-item-b">
