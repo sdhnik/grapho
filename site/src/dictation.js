@@ -4,6 +4,16 @@
 export const isDictation = (t) => t?.kind === 'dictation';
 export const dictLines = (t) => (t?.lines || []).filter((l) => l?.el);
 
+// Шляхи записів для кожного речення. Запис годиться, лише якщо в ньому саме цей текст і обидва файли є.
+export function audioPaths(t, index, sha) {
+  return dictLines(t).map((l, j) => {
+    const a = index?.lines?.[j];
+    if (!a || a.el !== l.el) return null;
+    const p = { normal: `daily/audio/${t.id}/${a.normal}`, slow: `daily/audio/${t.id}/${a.slow}` };
+    return sha(p.normal) && sha(p.slow) ? p : null;
+  });
+}
+
 export const LOOK_SECONDS = 5; // «Подивись, закрий, напиши»
 export const PAUSE_MS = 3500; // між першим і другим, повільнішим, читанням
 

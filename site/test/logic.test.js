@@ -818,7 +818,7 @@ describe('перевірка інтерфейсу 28.12', () => {
   });
 });
 
-import { counted, dictLines, dictReport, freshRun, heard, runOf } from '../src/dictation.js';
+import { audioPaths, counted, dictLines, dictReport, freshRun, heard, runOf } from '../src/dictation.js';
 import { greekVoice } from '../src/speech.js';
 import { asksHelp, levelOf } from '../src/levels.js';
 import { blankHref, weekBlanks } from '../src/status.js';
@@ -851,6 +851,13 @@ describe('диктант', () => {
   it('це не самостійний текст: рівень С1, про допомогу не питаємо', () => {
     expect(levelOf(t)).toBe(1);
     expect(asksHelp(t)).toBe(false);
+  });
+  it('грає запис лише тоді, коли в ньому саме це речення', () => {
+    const index = { lines: [{ el: 'Μένω στη Λευκωσία.', normal: '1-normal.mp3', slow: '1-slow.mp3' }, { el: 'Πίνω καφέ.', normal: '2-normal.mp3', slow: '2-slow.mp3' }] };
+    const p = { normal: 'daily/audio/2027-01-15-K/1-normal.mp3', slow: 'daily/audio/2027-01-15-K/1-slow.mp3' };
+    expect(audioPaths(t, index, () => 's')).toEqual([p, null]);
+    expect(audioPaths(t, index, (x) => (x === p.slow ? null : 's'))).toEqual([null, null]);
+    expect(audioPaths(t, null, () => 's')).toEqual([null, null]);
   });
   it('знаходить грецький голос за кодом мови', () => {
     expect(greekVoice([{ lang: 'en-US' }, { lang: 'el_GR', name: 'G' }]).name).toBe('G');

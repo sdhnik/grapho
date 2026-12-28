@@ -1,4 +1,4 @@
-// Грецький голос браузера для диктанту (speechSynthesis). Без мережі й без сервера: голос дає сам пристрій.
+// Звук диктанту: запис голосу з уроків Volta, а коли його немає — грецький голос самого пристрою (speechSynthesis).
 export const RATE = { normal: 0.9, slow: 0.65 };
 const START_WAIT = 4000; // скільки чекати, поки голос почне: мережеві голоси озиваються не одразу
 
@@ -25,9 +25,30 @@ export async function greekSupport() {
   return greekVoice(list) ? 'yes' : list.length ? 'no' : 'maybe';
 }
 
+// Один програвач на всі записи: після першого натискання браузер дозволяє йому грати й далі.
+let player = null;
+let endFile = null;
+export function playFile(url) {
+  stopSpeech();
+  player ||= new Audio();
+  return new Promise((done) => {
+    endFile = (r) => {
+      endFile = null;
+      player.onended = player.onerror = null;
+      player.pause();
+      done(r);
+    };
+    player.onended = () => endFile?.('ok');
+    player.onerror = () => endFile?.('fail');
+    player.src = url;
+    player.play().catch(() => endFile?.('fail'));
+  });
+}
+
 let current = null; // тримаємо посилання: інакше Chrome може прибрати фразу з пам'яті, не договоривши
 export function stopSpeech() {
   current = null;
+  endFile?.('stopped');
   globalThis.speechSynthesis?.cancel();
 }
 
