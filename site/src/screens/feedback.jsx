@@ -285,7 +285,12 @@ function ShareSheet({ id, task, close }) {
     try {
       const r = await shareText(id, link?.key, true);
       setLocal('shares', { ...local('shares', {}), [id]: r }); setLink(r);
-      setTgMsg(r.tg === 'sent' ? 'Надіслано викладачу в Telegram.' : 'Викладач ще не підключений у Telegram (Опції → «Викладач у Telegram»).');
+      if (r.tg === 'manual' && r.manual) {
+        // Від вас: відкриваємо Telegram із готовим текстом (рішення учня 28.12); tg:// відкриває застосунок, не Chrome
+        const t = encodeURIComponent(r.manual.text);
+        location.href = r.manual.username ? `tg://resolve?domain=${encodeURIComponent(r.manual.username)}&text=${t}` : `tg://msg?text=${t}`;
+        setTgMsg(r.manual.username ? 'Відкрив Telegram із готовим текстом у чаті з викладачкою. Натисніть «Надіслати».' : 'Відкрив Telegram із готовим текстом. Виберіть чат із викладачкою й натисніть «Надіслати».');
+      } else setTgMsg(r.tg === 'sent' ? 'Надіслано викладачці від вас у Telegram.' : 'Викладач ще не підключений у Telegram (Опції → «Викладач у Telegram»).');
     } catch (e) { setTgMsg(e.message); }
   };
   const revoke = async () => {
