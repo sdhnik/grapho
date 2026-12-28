@@ -6,7 +6,7 @@ import { correctedText } from './marks.js';
 import { setReviewSource } from './status.js';
 import { lockTime } from './schedule.js';
 
-const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-(?:new|archive)\.json|challenges\/[^/]+\.json|daily\/(?:results\/)?[^/]+\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
+const WANT = /^(program\.json|state\/profile\.json|tasks\/[^/]+\.json|feedback\/[^/]+\.json|teacher\/[^/]+\.json|texts\/[^/]+\/text\.json|reading\/(tasks|results)\/[^/]+\.json|state\/cards-(?:new|archive)\.json|challenges\/[^/]+\.json|daily\/(?:results\/)?[^/]+\.json|daily\/audio\/[^/]+\/index\.json|sims\/[^/]+\.json|sims\/results\/[^/]+\.json|review\/[^/]+\.json|state\/cards-log\/[^/]+\/[^/]+\.json)$/;
 
 let snap = { tree: {}, files: {}, at: null, error: null };
 const listeners = new Set();
@@ -126,6 +126,8 @@ export const drillResults = () =>
     .filter(([p]) => p.startsWith('daily/results/'))
     .map(([, f]) => f.data)
     .filter((r) => r?.id);
+// Озвучка диктанту: голос уроків Volta, записи готує GitHub Action у grapho-data.
+export const dictAudio = (id) => fileData(`daily/audio/${id}/index.json`);
 export const treeSha = (path) => snap.tree[path] || null;
 export const diagnostic = () => tasks().find((t) => t.kind === 'diagnostic') || null;
 

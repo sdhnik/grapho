@@ -1,15 +1,41 @@
-// Диктант: телефон вимовляє речення, учень пише від руки. Без звуку: «Подивись, закрий, напиши».
+// Диктант: речення звучить голосом уроків Volta (або голосом телефона), учень пише від руки. Без звуку: «Подивись, закрий, напиши».
 // Макет GDictation. Після останнього речення екран письма просить фото.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons.jsx';
 import { local, setLocal, useWakeLock } from '../hooks.js';
-import { LOOK_SECONDS, PAUSE_MS, counted, dictLines, heard, runOf } from '../dictation.js';
-import { RATE, greekSupport, speak, stopSpeech } from '../speech.js';
+import { LOOK_SECONDS, PAUSE_MS, audioPaths, counted, dictLines, heard, runOf } from '../dictation.js';
+import { dictAudio, treeSha } from '../data.js';
+import { blobImage } from '../gh.js';
+import { RATE, greekSupport, playFile, speak, stopSpeech } from '../speech.js';
 import { stopTimer, timerOf } from './help.jsx';
 import { Header, taskMeta, taskTitle } from './ui.jsx';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const dictRun = (t) => runOf(local(`dict.${t.id}`, null), dictLines(t).length);
+
+const LOAD_WAIT = 8000; // довше на запис не чекаємо: далі голос телефона
+
+// Записи всіх речень одразу, щоб між реченнями не чекати мережі. { ready, files: [{ normal, slow } | null] }
+function useVoice(task) {
+  const paths = audioPaths(task, dictAudio(task.id), treeSha);
+  const key = paths.map((p) => (p ? treeSha(p.normal) + treeSha(p.slow) : '-')).join();
+  const [state, setState] = useState({ ready: false, files: [] });
+  useEffect(() => {
+    let on = true;
+    const urls = [];
+    const load = async (path) => {
+      const b = await blobImage(treeSha(path));
+      const u = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }));
+      if (on) urls.push(u); else URL.revokeObjectURL(u);
+      return u;
+    };
+    const files = paths.map(() => null);
+    const all = Promise.all(paths.map(async (p, j) => { if (p) { const [normal, slow] = await Promise.all([load(p.normal), load(p.slow)]); files[j] = { normal, slow }; } }).map((x) => x.catch(() => {})));
+    Promise.race([all, wait(LOAD_WAIT)]).then(() => on && setState({ ready: true, files }));
+    return () => { on = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [key]);
+  return state;
+}
 
 export function Dictation({ task, onDone }) {
   const lines = dictLines(task);
@@ -20,16 +46,21 @@ export function Dictation({ task, onDone }) {
   const live = useRef(run);
   const turn = useRef(0); // номер прослуховування: старе не продовжується після «Далі» чи «Стоп»
   useWakeLock(true);
+  const rec = useVoice(task);
 
   const save = (v) => { live.current = v; setLocal(`dict.${task.id}`, v); setRun(v); };
   const stop = () => { turn.current++; stopSpeech(); setPlaying(false); };
   const noVoice = () => { stop(); setVoice('no'); save({ ...live.current, mode: 'look' }); };
 
+  // Голос телефона потрібен лише реченням без запису
   useEffect(() => {
+    if (!rec.ready) return;
+    if (rec.files.every(Boolean)) return setVoice('yes');
     let on = true;
-    greekSupport().then((v) => { if (!on) return; if (v === 'no') noVoice(); else setVoice(v); });
-    return () => { on = false; turn.current++; stopSpeech(); };
-  }, []);
+    greekSupport().then((v) => { if (!on) return; if (v === 'no' && !rec.files.some(Boolean)) noVoice(); else setVoice(v === 'no' ? 'maybe' : v); });
+    return () => { on = false; };
+  }, [rec]);
+  useEffect(() => () => { turn.current++; stopSpeech(); }, []);
   useEffect(() => {
     if (!left) return;
     const t = setTimeout(() => setLeft(left - 1), 1000);
@@ -40,16 +71,19 @@ export function Dictation({ task, onDone }) {
 
   const startClock = () => { if (!timerOf(task.id)) setLocal(`timer.${task.id}`, { start: new Date().toISOString() }); };
 
-  async function play(rates) {
+  async function play(speeds) {
     stop();
     const my = turn.current;
     const text = lines[run.i].el;
+    const file = rec.files[run.i];
     startClock();
     setPlaying(true);
-    for (const [k, rate] of rates.entries()) {
+    for (const [k, speed] of speeds.entries()) {
       if (k) await wait(PAUSE_MS);
       if (my !== turn.current) return;
-      const r = await speak(text, rate);
+      let r = file ? await playFile(file[speed]) : 'fail';
+      if (my !== turn.current) return;
+      if (r === 'fail') r = await speak(text, RATE[speed]);
       if (my !== turn.current) return;
       if (r === 'fail') return noVoice();
       if (r === 'stopped') break;
@@ -79,11 +113,11 @@ export function Dictation({ task, onDone }) {
         <div class="dict-mid">
           {audio ? (
             <>
-              <button class={`dict-play${playing ? ' on' : ''}`} onClick={() => (playing ? stop() : play([RATE.normal, RATE.slow]))} aria-label={playing ? 'Зупинити' : 'Прослухати'}>
+              <button class={`dict-play${playing ? ' on' : ''}`} onClick={() => (playing ? stop() : play(['normal', 'slow']))} disabled={!rec.ready} aria-label={playing ? 'Зупинити' : 'Прослухати'}>
                 <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? 'M7 6h10v12H7z' : 'M8 5v14l11-7z'} fill="currentColor" /></svg>
               </button>
               <p>Слухай і пиши від руки в зошиті, з номером речення. Воно прозвучить двічі, вдруге повільніше.</p>
-              <button class="btn outline" onClick={() => play([RATE.slow])} disabled={playing || !ready}>Ще раз повільніше</button>
+              <button class="btn outline" onClick={() => play(['slow'])} disabled={playing || !ready}>Ще раз повільніше</button>
             </>
           ) : (
             <>
@@ -94,7 +128,7 @@ export function Dictation({ task, onDone }) {
           )}
         </div>
         {voice === 'no' ? (
-          <div class="dict-note"><b>Грецького голосу тут немає.</b> Тому речення показуються на {LOOK_SECONDS} секунд. Щоб слухати, відкрий диктант на телефоні або додай грецьку в налаштуваннях синтезу мовлення.</div>
+          <div class="dict-note"><b>Звуку зараз немає.</b> Запис не завантажився, а грецького голосу на цьому пристрої немає. Тому речення показуються на {LOOK_SECONDS} секунд.</div>
         ) : audio ? (
           <div class="dict-note"><b>Без звуку?</b> Речення можна побачити на {LOOK_SECONDS} секунд, а потім написати з пам’яті. <button class="dict-link" onClick={() => setMode('look')}>Подивись, закрий, напиши</button></div>
         ) : (
