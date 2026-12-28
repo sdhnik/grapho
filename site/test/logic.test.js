@@ -781,3 +781,23 @@ describe('сервер: tick працює від початку до кінця'
     expect(sent.some((x) => x.chat_id === 1 && x.text.includes('Коротка вправа'))).toBe(true);
   });
 });
+
+describe('журнал: робота, яку учень надіслав викладачці сам', () => {
+  it('бот у чаті з викладачкою бачить посилання /t/<ключ> від учня й записує його один раз', async () => {
+    const W = await import('../../worker/src/index.js');
+    const exp = new Date(Date.now() + 864e5).toISOString();
+    const store = new Map([['tg:student', JSON.stringify({ chat_id: 1 })], ['tg:teacher', JSON.stringify({ chat_id: 2 })], ['tg:biz', JSON.stringify({ id: 'B', enabled: true, can_reply: true })], ['share:abcdefgh12', JSON.stringify({ id: '2026-12-27-1', exp })]]);
+    const KV = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); } };
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url) => (String(url).includes('/contents/') ? Response.json({ content: btoa(JSON.stringify({ id: '2026-12-27-1', date: '2026-12-27', kind: 'copy', title_uk: 'Перепиши' })) }) : Response.json({ ok: true, result: {} }));
+    const upd = { business_message: { business_connection_id: 'B', chat: { id: 2 }, from: { id: 1 }, date: 1798450000, text: 'Γεια σας! https://grapho.sdhnik.workers.dev/t/abcdefgh12' } };
+    try {
+      await W.logMine({ KV, GRAPHO_DATA_TOKEN: 't' }, upd);
+      await W.logMine({ KV, GRAPHO_DATA_TOKEN: 't' }, upd);
+      await W.logMine({ KV, GRAPHO_DATA_TOKEN: 't' }, { business_message: { ...upd.business_message, from: { id: 2 } } });
+    } finally { globalThis.fetch = real; }
+    const log = JSON.parse(store.get('tg:log'));
+    expect(log.length).toBe(1);
+    expect(log[0]).toMatchObject({ kind: 'grade', via: 'me', manual: true, ok: true });
+  });
+});

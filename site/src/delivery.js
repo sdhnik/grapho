@@ -51,7 +51,7 @@ export function teacherItem(x) {
   const days = items.length > 1 ? items.map((i) => day(i.date)).filter(Boolean) : [];
   // via: 'me' — від вашого акаунту у ваш чат із викладачкою, 'bot' — від бота (рішення учня 28.12)
   const steps = x.via === 'me'
-    ? [['ok', 'Від вас, у ваш чат', hm(x.at)], ['ok', 'Telegram прийняв', hm(x.at)]]
+    ? [['ok', x.manual ? 'Ви надіслали самі' : 'Від вас, у ваш чат', hm(x.at)], ['ok', 'Telegram прийняв', hm(x.at)]]
     : [['ok', 'Бот надіслав', hm(x.at)], x.ok ? ['ok', 'Telegram прийняв', hm(x.at)] : ['fail', 'Telegram', '—', 'не прийняв']];
   const meta = !x.ok && x.error ? [['Відповідь', `Telegram: ${x.error}`]] : [];
   if (x.meError) meta.push(['Від вас не вдалося', `Telegram: ${x.meError}`]);

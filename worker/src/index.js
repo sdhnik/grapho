@@ -246,6 +246,23 @@ async function bizStatus(env, t) {
   return b ? { can_reply: b.can_reply, at: b.at, window: !!(await bizReady(env, t)) } : null;
 }
 
+// Учень сам надіслав викладачці посилання на роботу (відкритий Telegram з готовим текстом, 28.12): бот, підключений
+// до акаунту учня, бачить це повідомлення в чаті з нею — записуємо в журнал доставки. Зміст не зберігаємо.
+export async function logMine(env, upd) {
+  const m = upd?.business_message;
+  if (!m?.text) return;
+  const [biz, teacher, student] = await Promise.all([getBiz(env), getTeacher(env), getStudent(env)]);
+  if (!biz || !teacher || !student || m.business_connection_id !== biz.id || m.chat?.id !== teacher.chat_id || m.from?.id !== student.chat_id) return;
+  const key = (m.text.match(/\/t\/([A-Za-z0-9]{8,32})/) || [])[1];
+  const share = key ? await getShare(env.KV, key) : null;
+  if (!share) return;
+  const task = (await readFile(env, `tasks/${share.id}.json`).catch(() => null)) || { id: share.id };
+  const log = (await env.KV.get('tg:log', 'json')) || [];
+  if (log.some((e) => e.kind === 'grade' && e.share === key && e.via === 'me')) return;
+  log.unshift({ at: new Date((m.date || Date.now() / 1000) * 1000).toISOString(), kind: 'grade', via: 'me', manual: true, share: key, ok: true, items: [{ date: task.date || null, kind: task.kind || null, title: studentTitle(task) }] });
+  await env.KV.put('tg:log', JSON.stringify(log.slice(0, 60)));
+}
+
 async function teacherUsername(env, teacher) {
   const c = await env.KV.get('tg:tuser');
   if (c !== null) return c || null;
@@ -254,8 +271,8 @@ async function teacherUsername(env, teacher) {
   return u || null;
 }
 
-async function teacherSend(env, chat, kind, items, text, meText, meOnly = false) {
-  const entry = { at: new Date().toISOString(), kind, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: studentTitle(t) })) };
+async function teacherSend(env, chat, kind, items, text, meText, meOnly = false, extra = {}) {
+  const entry = { at: new Date().toISOString(), kind, ...extra, items: (items || []).map((t) => ({ date: t.date || null, kind: t.kind || null, title: studentTitle(t) })) };
   // Спершу від акаунту учня (якщо підключено й викладачка писала за добу), інакше від бота (рішення учня 28.12)
   const biz = meText ? await bizReady(env, { chat_id: chat }).catch(() => null) : null;
   if (biz) {
@@ -464,7 +481,7 @@ export default {
           // Рішення учня 28.12: про готову роботу викладачка дізнається від учня, не від бота.
           // Якщо бот може писати від акаунту учня (вона писала за добу) — надсилає сам; інакше застосунок
           // відкриває Telegram учня з готовим текстом, і учень лише натискає «Надіслати».
-          if (await bizReady(env, teacher)) tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task], null, me, true).then(() => 'sent', () => null);
+          if (await bizReady(env, teacher)) tgSent = await teacherSend(env, teacher.chat_id, 'grade', [task], null, me, true, { share: s.key }).then(() => 'sent', () => null);
           if (tgSent !== 'sent') {
             const plain = me.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
             manual = { text: plain, username: await teacherUsername(env, teacher) };
@@ -491,6 +508,7 @@ export default {
     if (url.pathname === '/tg/hook' && req.method === 'POST') {
       if (!hasBot(env) || req.headers.get('x-telegram-bot-api-secret-token') !== (await hookSecret(env))) return new Response('', { status: 403 });
       const upd = await req.json().catch(() => null);
+      await logMine(env, upd).catch((e) => console.warn('logMine', e.message));
       await handleUpdate(env, upd, async () => autoReview(env, await dataCtx(env), true), async (chat) => testReview(env, await dataCtx(env), chat)).catch((e) => console.warn('tg', e.message));
       return new Response('ok');
     }
