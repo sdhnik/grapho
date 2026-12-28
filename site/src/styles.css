@@ -1043,6 +1043,7 @@ button.tf-b.on:hover { background: #2C3134; }
   .ty-editor .ty-mode { max-width: 240px; }
   .ty-para { display: grid; grid-template-columns: 110px 1fr; gap: 16px; align-items: baseline; }
   .ty-para .lab { text-align: right; }
+  .ty-para .ty-area:only-child { grid-column: 1 / -1; }
   .ty-count { justify-content: flex-start; border-top: 1px solid var(--line); }
   .ty-noauto { display: none; }
   .ty-sheet-wrap { align-items: center; }
@@ -1258,7 +1259,8 @@ a.sim-row:hover { background: var(--card); }
 .sim-photo.ok .b span { color: var(--accent-ink); font-weight: 700; }
 .sim-info { display: flex; gap: 8px; align-items: flex-start; background: var(--card); border-radius: 16px; padding: 12px 14px; font-size: 14px; margin: 0; line-height: 1.45; }
 .sim-parts { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
-.sim-parts button:not(.btn) { flex: 1; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); background: #fff; border-radius: 16px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.sim-parts button:not(.btn) { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid var(--line); background: #fff; border-radius: 16px; padding: 10px 6px; font: inherit; cursor: pointer; }
+.sim-parts .btn { flex: none; padding: 0 16px; }
 .sim-parts button:not(.btn):hover { border-color: var(--accent); }
 .sim-parts button.on { background: var(--dark); color: #fff; border-color: var(--dark); }
 .sim-parts button.full:not(.on) { background: var(--accent-soft); border-color: var(--accent-soft); }
@@ -1290,6 +1292,7 @@ a.sim-letter[href]:hover b { color: var(--accent-ink); }
   .sim-head .icon-btn { display: none; }
   .sim-pc { display: inline-flex; }
   .sim-ph { display: none; }
+  .sim-parts button:not(.btn) { justify-content: flex-start; gap: 8px; padding: 10px 12px; }
   .sim-hub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .sim-write { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
   .sim-side { order: 2; }
