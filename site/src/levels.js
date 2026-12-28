@@ -9,7 +9,7 @@ export const LEVELS = [
   { n: 5, short: 'лише умова', uk: 'Лише умова, як на іспиті' },
 ];
 
-export const levelOf = (t) => t?.level ?? ({ copy: 0, diagnostic: 0, accents: 1 })[t?.kind] ?? null;
+export const levelOf = (t) => t?.level ?? ({ copy: 0, diagnostic: 0, accents: 1, dictation: 1 })[t?.kind] ?? null;
 export const levelTag = (t) => { const n = levelOf(t); return n == null ? null : `С${n}`; };
 
 // Чим користувався учень. Відповідь нічого не знижує, вона лише показує справжній рівень.
@@ -34,4 +34,4 @@ export function realLevel(level, help) {
 export const independent = (level, help) => help === 'none' && level === 5;
 
 // Питати про допомогу немає сенсу там, де зразок і є завданням.
-export const asksHelp = (t) => !!t && !t.sample && !['copy', 'diagnostic'].includes(t.kind);
+export const asksHelp = (t) => !!t && !t.sample && !['copy', 'diagnostic', 'dictation'].includes(t.kind);

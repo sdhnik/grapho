@@ -486,7 +486,7 @@ export function Corrected({ id, q }) {
   if (!fb) return <><Header title="Виправлений текст" back="#/" /><main class="main"><div class="card muted">Відгуку ще немає.</div></main></>;
   if (canClean(task)) return <CleanCopy id={id} task={task} fb={fb} q={q} />;
   const corr = fb.corrections || [];
-  const step1 = ['copy', 'accents', 'diagnostic'].includes(task?.kind);
+  const step1 = ['copy', 'accents', 'diagnostic', 'dictation'].includes(task?.kind);
   return (
     <>
       <Header title="Виправлений текст" meta={taskTitle(task)} back={`#/feedback/${encodeURIComponent(id)}`} />

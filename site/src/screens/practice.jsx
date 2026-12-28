@@ -22,7 +22,7 @@ const simLine = () => {
   const [y, m, d] = s.date.split('-');
   return s.date <= isoDate(new Date()) ? 'відкрито' : `наступна ${d}.${m}`;
 };
-const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст' };
+const KIND = { copy: 'переписати', accents: 'наголоси', diagnostic: 'почерк', letter: 'лист', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', dictation: 'диктант' };
 const ST = { queued: 'чекає інтернету', sent: 'на перевірці', feedback: 'перевірено' };
 const DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 
@@ -192,7 +192,7 @@ function ReadTiles() {
   );
 }
 
-const KIND_UK = { copy: 'переписати', accents: 'наголоси', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', letter: 'лист', letter_b: 'завдання Б', sim: 'симуляція' };
+const KIND_UK = { copy: 'переписати', accents: 'наголоси', sentences: 'речення', message: 'повідомлення', minitext: 'мінітекст', dictation: 'диктант', letter: 'лист', letter_b: 'завдання Б', sim: 'симуляція' };
 
 // Погодження з викладачем: завдання, які ще чекають «Εγκρίνω», і посилання для викладача.
 function ReviewCard({ openTasks }) {

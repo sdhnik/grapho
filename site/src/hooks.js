@@ -65,3 +65,13 @@ export function local(key, fallback) {
   }
 }
 export const setLocal = (key, v) => localStorage.setItem(`grapho.${key}`, JSON.stringify(v));
+
+// Екран не гасне під час відліку симуляції й диктанту.
+export function useWakeLock(on) {
+  useEffect(() => {
+    if (!on || !navigator.wakeLock) return;
+    let lock = null;
+    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {});
+    return () => lock?.release?.();
+  }, [on]);
+}
