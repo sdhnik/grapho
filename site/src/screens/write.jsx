@@ -77,7 +77,7 @@ export function Write({ id, q }) {
                 <a class="btn" style={{ marginTop: '12px' }} href={blankLink(task)} target={isPhone() ? undefined : '_blank'} rel="noopener"><Icon name="print" size={18} />Друк бланку</a>
               </>
             ) : (
-              <p class="sub">{reviewOf(task)?.status === 'changes' ? `Коментар викладача: ${reviewOf(task).comment || 'без коментаря'}. Готую нову версію.` : 'Кожне завдання спершу погоджує викладач. Посилання для викладача — у Практиці.'}</p>
+              <p class="sub">{reviewOf(task)?.status === 'changes' ? `Коментар викладача: ${reviewOf(task).comment || 'без коментаря'}. Готую нову версію.` : 'Симуляції й листи без підказок спершу погоджує викладач. Посилання для викладача — у Практиці.'}</p>
             )}
           </div>
         </main>

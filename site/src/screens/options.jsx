@@ -333,7 +333,7 @@ function TeacherBot() {
   if (!getGh().token || !st) return null;
   const run = async (fn, ok) => {
     setBusy(true); setMsg(null);
-    try { await fn(); if (ok) setMsg(ok); await load(); } catch { setMsg('Не вдалося. Перевір інтернет і спробуй ще раз.'); } finally { setBusy(false); }
+    try { const r = await fn(); if (ok) setMsg(typeof ok === 'function' ? ok(r) : ok); await load(); } catch { setMsg('Не вдалося. Перевір інтернет і спробуй ще раз.'); } finally { setBusy(false); }
   };
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ title: 'Γράφω', text: 'Ασκήσεις για έγκριση στο Telegram', url: invite.url }); return; } catch {} }
@@ -353,21 +353,21 @@ function TeacherBot() {
           <Row title="Підключено" sub={`${st.teacher.name || 'викладач'} · з ${fmtShort(st.teacher.at)}`} value={lastSent(st) ? `надіслано ${fmtShort(lastSent(st))}` : 'ще нічого не надсилали'} />
           <TeacherLogRow log={st.log} remindToday={st.remindToday} />
           <div class="orow-edit half">
-            <button class="btn outline" disabled={busy} onClick={() => run(tgSend, 'Надіслано викладачу.')}>Надіслати зараз</button>
+            <button class="btn outline" disabled={busy} onClick={() => run(tgSend, (r) => (r?.sent ? 'Надіслано викладачу.' : 'Зараз немає завдань на погодження.'))}>Надіслати зараз</button>
             <button class="btn outline" disabled={busy} onClick={() => run(tgForget, 'Викладача відключено.')}>Відключити</button>
           </div>
           {testBtn}
-          <p class="ofoot">Нові завдання бот надсилає сам: щопонеділка завдання тижня, у середу нагадування, якщо щось без відповіді.</p>
+          <p class="ofoot">На погодження йдуть лише симуляції й листи без підказок. Бот надсилає їх сам у понеділок їхнього тижня й один раз нагадує, якщо немає відповіді.</p>
         </>
       ) : invite ? (
         <>
-          <p class="ofoot" style={{ marginTop: 0 }}>Надішли це посилання викладачу один раз. Коли викладач натисне «Start», нові завдання приходитимуть автоматично. Посилання діє 7 днів і спрацює лише один раз.</p>
+          <p class="ofoot" style={{ marginTop: 0 }}>Надішли це посилання викладачу один раз. Коли викладач натисне «Start», симуляції й листи без підказок приходитимуть на погодження автоматично. Посилання діє 7 днів і спрацює лише один раз.</p>
           <div class="rv-link"><input readOnly value={invite.url} onFocus={(e) => e.target.select()} /><button class="btn" onClick={share}>{navigator.share ? 'Надіслати' : 'Копіювати'}</button></div>
           <button class="btn outline" disabled={busy} onClick={load} style={{ marginTop: '10px' }}>Перевірити підключення</button>
         </>
       ) : (
         <>
-          <p class="ofoot" style={{ marginTop: 0 }}>Бот @{st.username} надсилатиме викладачу нові завдання на погодження без тебе.</p>
+          <p class="ofoot" style={{ marginTop: 0 }}>Бот @{st.username} надсилатиме викладачу на погодження симуляції й листи без підказок.</p>
           <button class="btn" disabled={busy} onClick={() => run(async () => setInvite(await tgInvite()))}>Запросити викладача</button>
           {testBtn}
         </>
