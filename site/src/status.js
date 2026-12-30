@@ -2,14 +2,18 @@
 import { isoDate, nextCheck } from './schedule.js';
 
 // Завдання з датою відкривається лише в свій день (рішення користувача 2026-12-21).
-// Погодження з викладачем (рішення учня 2026-12-23): нове завдання відкривається лише після «Εγκρίνω».
+// Погодження з викладачем: лише симуляції й листи без підказок (рішення учня 2026-12-30, раніше — кожне завдання).
 // Джерело даних підключає data.js, щоб тут лишалися чисті функції без імпорту знімка.
 let src = { review: () => null, program: () => null };
 export const setReviewSource = (s) => { src = s; };
+// Лист без підказок: учень має лише тему (С5). Без поля level дивимося, чи є в завданні план, фрази або поради.
+const HINTS = ['points_el', 'phrases', 'labels', 'tips_uk'];
+const bareLetter = (t) => ['letter', 'letter_b'].includes(t.kind) && (t.level != null ? t.level === 5 : !HINTS.some((k) => t[k]?.length));
 export function needsReview(t) {
   const tr = src.program()?.teacher_review;
   if (!tr?.from || !t) return false;
   if (t.sample || t.pilot || t.clean_of || t.kind === 'diagnostic' || t.daily) return false; // короткі вправи викладачці не йдуть (28.12)
+  if (!t.sim && t.kind !== 'sim' && !bareLetter(t)) return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
 export const reviewOf = (t) => (t ? src.review(t.id) : null);

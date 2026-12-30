@@ -1,4 +1,4 @@
-// Погодження завдань із викладачем (рішення учня 2026-12-23): кожне нове завдання спершу бачить викладач.
+// Погодження з викладачем (рішення учня 2026-12-30): лише симуляції й листи без підказок, решта відкривається сама.
 // Сторінка грецькою; учень надсилає одне посилання на кілька завдань, воно діє 21 день.
 // Відповідь викладача: review/<id>.json — status approved | changes, comment, edited (виправлений текст).
 import { newKey } from './teacher.js';
@@ -170,10 +170,14 @@ var th=f.querySelector('.th'),st=th.querySelector('.st');if(!st){st=document.cre
 </script></body></html>`;
 }
 
+// Лист без підказок: учень має лише тему (С5). Без поля level дивимося, чи є в завданні план, фрази або поради.
+const HINTS = ['points_el', 'phrases', 'labels', 'tips_uk'];
+const bareLetter = (t) => ['letter', 'letter_b'].includes(t.kind) && (t.level != null ? t.level === 5 : !HINTS.some((k) => t[k]?.length));
 // Чи потребує завдання погодження (те саме правило, що в застосунку, status.js → needsReview).
 export function needsReview(t, tr) {
   if (!tr?.from || !t) return false;
   if (t.sample || t.pilot || t.clean_of || t.kind === 'diagnostic') return false;
+  if (!t.sim && t.kind !== 'sim' && !bareLetter(t)) return false;
   return (t.date || '9999-12-31') >= tr.from;
 }
 

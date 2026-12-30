@@ -359,9 +359,9 @@ export async function remindReview(env, ctx) {
 }
 
 // Пт 15:00 (рішення учня 24.12): завдання вихідних більше не змінюються — сповіщення учню, що час друкувати бланки,
-// якщо хоч одне з них викладачка не погодила або відповіла вже з четверга (надрукований у чт бланк міг застаріти).
+// якщо хоч одне з них чекало погодження й не дочекалося або викладачка відповіла вже з четверга (надрукований у чт бланк міг застаріти).
 export async function printNotice(env, ctx) {
-  const { paths, read, tasks, now } = ctx;
+  const { paths, read, tasks, program, now } = ctx;
   const nz = nicosia(now);
   if (nz.minutes < PRINT_AT || nz.minutes >= PRINT_AT + 60) return 0;
   if (await env.KV.get(`once:print:${nz.date}`)) return 0;
@@ -370,7 +370,7 @@ export async function printNotice(env, ctx) {
   const need = [];
   for (const t of hand) {
     const r = paths.includes(`review/${t.id}.json`) ? await read(`review/${t.id}.json`) : null;
-    if (r?.status !== 'approved' || (r.saved_at && r.saved_at >= new Date(thu).toISOString())) need.push(t);
+    if ((needsReview(t, program?.teacher_review) && r?.status !== 'approved') || (r?.saved_at && r.saved_at >= new Date(thu).toISOString())) need.push(t);
   }
   await env.KV.put(`once:print:${nz.date}`, '1', { expirationTtl: 3 * 86400 });
   if (!need.length) return 0;

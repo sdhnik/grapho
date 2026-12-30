@@ -431,13 +431,13 @@ describe('чистовик', () => {
 });
 
 describe('погодження з викладачем', () => {
-  it('нове завдання закрите до «Εγκρίνω», діагностика — ні, завдання викладача теж на погодження', async () => {
+  it('лист без підказок закритий до «Εγκρίνω», решта відкривається за датою', async () => {
     const st = await import('../src/status.js');
     const reviews = {};
     const prog = { teacher_review: { from: '2026-12-24' } };
     st.setReviewSource({ review: (id) => reviews[id] || null, program: () => prog });
     const now = new Date('2026-12-26T12:00:00');
-    const t = { id: 'a', date: '2026-12-26', kind: 'copy' };
+    const t = { id: 'a', date: '2026-12-26', kind: 'letter', level: 5 };
     expect(st.isLocked(t, now)).toBe(true);
     expect(st.canPrint(t, new Date('2026-12-23T12:00:00'))).toBe(false);
     expect(st.opensText(t)).toBe('Чекає погодження викладача');
@@ -447,10 +447,38 @@ describe('погодження з викладачем', () => {
     expect(st.isLocked(t, now)).toBe(false);
     expect(st.isLocked({ id: 'b', date: '2026-12-26', kind: 'diagnostic' }, now)).toBe(false);
     expect(st.isLocked({ id: 'c', date: '2026-12-26', kind: 'letter', source: 'teacher' }, now)).toBe(true);
-    expect(st.isLocked({ id: 'd', date: '2026-12-23', kind: 'copy' }, now)).toBe(false);
+    expect(st.isLocked({ id: 'd', date: '2026-12-23', kind: 'letter', level: 5 }, now)).toBe(false);
     prog.teacher_review.fallback = 'open';
-    expect(st.isLocked({ id: 'e', date: '2026-12-26', kind: 'copy' }, now)).toBe(false);
+    expect(st.isLocked({ id: 'e', date: '2026-12-26', kind: 'letter', level: 5 }, now)).toBe(false);
     st.setReviewSource({ review: () => null, program: () => null });
+  });
+  it('на погодження йдуть лише симуляції й листи, де є сама тема; застосунок і сервер вирішують однаково', async () => {
+    const st = await import('../src/status.js');
+    const W = await import('../../worker/src/review.js');
+    const tr = { from: '2026-12-24' };
+    st.setReviewSource({ review: () => null, program: () => ({ teacher_review: tr }) });
+    const d = { id: 'x', date: '2027-03-06' };
+    const yes = [{ kind: 'letter', level: 5 }, { kind: 'letter_b', level: 5 }, { kind: 'letter', source: 'teacher', prompt_el: 'Γ' }, { kind: 'sim', sim: 's1', part: 'A' }, { sim: 's1', rtype: 'tf', reading: true }];
+    const no = [{ kind: 'copy' }, { kind: 'accents' }, { kind: 'sentences', level: 2 }, { kind: 'message', level: 4 }, { kind: 'minitext', level: 5 }, { kind: 'letter', level: 4 }, { kind: 'letter_b', level: 4 }, { kind: 'letter', tips_uk: ['x'] }, { kind: 'letter', points_el: ['x'] }, { rtype: 'tf', reading: true }];
+    for (const [list, want] of [[yes, true], [no, false]])
+      for (const x of list) { const t = { ...d, ...x }; expect([x, st.needsReview(t), W.needsReview(t, tr)]).toEqual([x, want, want]); }
+    st.setReviewSource({ review: () => null, program: () => null });
+  });
+  it('пт 15:00: про друк нагадуємо, лише якщо лист без підказок не погоджено або викладачка відповіла пізно', async () => {
+    const { printNotice } = await import('../../worker/src/index.js');
+    const now = new Date('2027-03-05T13:05:00Z');
+    const run = async (t, review) => {
+      const store = new Map();
+      const KV = { get: async (k) => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); }, delete: async () => {}, list: async () => ({ keys: [], list_complete: true }) };
+      const paths = review ? [`review/${t.id}.json`] : [];
+      return printNotice({ KV }, { paths, read: async () => review, tasks: { [t.id]: t }, program: { teacher_review: { from: '2026-12-24' } }, now });
+    };
+    const copy = { id: 'c', date: '2027-03-06', kind: 'copy' };
+    const letter = { id: 'l', date: '2027-03-06', kind: 'letter', level: 5 };
+    expect(await run(copy)).toBe(0);
+    expect(await run(letter)).toBe(1);
+    expect(await run(letter, { status: 'approved', saved_at: '2027-03-01T08:00:00Z' })).toBe(0);
+    expect(await run(copy, { status: 'approved', saved_at: '2027-03-05T08:00:00Z' })).toBe(1);
   });
 });
 
@@ -479,7 +507,7 @@ describe('бот викладача', () => {
     st.setReviewSource({ review: () => null, program: () => ({ teacher_review: { from: '2026-12-24', fallback: 'open' } }) });
     expect(st.thursdayOf('2026-12-27')).toBe('2026-12-24');
     expect(st.thursdayOf('2026-12-28')).toBe('2026-12-31');
-    const sat = { id: 's', date: '2026-12-26', kind: 'copy', source_text: 'x' };
+    const sat = { id: 's', date: '2026-12-26', kind: 'letter', level: 5, prompt_el: 'x' };
     expect(st.canPrint(sat, new Date('2026-12-23T10:00:00'))).toBe(false);
     expect(st.canPrint(sat, new Date('2026-12-24T08:00:00'))).toBe(true);
     const list = [{ id: 'a', date: '2026-12-24', kind: 'copy', source_text: 'x' }, sat, { id: 'n', date: '2026-12-31', kind: 'copy', source_text: 'x' }];
@@ -745,13 +773,15 @@ describe('сервер: tick працює від початку до кінця'
     }
     expect(sent.some((x) => x.chat_id === 1 && x.text.includes('Час писати'))).toBe(true);
   });
-  it('короткі вправи нагадуються учню, але викладачці в понеділок ідуть лише основні завдання', async () => {
+  it('короткі вправи нагадуються учню, але викладачці в понеділок іде лише лист без підказок', async () => {
     const { tick } = await import('../../worker/src/index.js');
     const store = new Map([['tg:student', JSON.stringify({ chat_id: 1 })], ['tg:teacher', JSON.stringify({ chat_id: 2 })]]);
     const KV = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async () => ({ keys: [], list_complete: true }) };
     const b64 = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
     const files = {
-      'tasks/2027-01-07-1.json': { id: '2027-01-07-1', date: '2027-01-07', kind: 'sentences', title_uk: 'Речення', items: [] },
+      'tasks/2027-01-07-1.json': { id: '2027-01-07-1', date: '2027-01-07', kind: 'letter', level: 5, title_uk: 'Лист', prompt_el: 'x' },
+      'tasks/2027-01-09-1.json': { id: '2027-01-09-1', date: '2027-01-09', kind: 'sentences', level: 2, title_uk: 'Речення', items: [] },
+      'reading/tasks/2027-01-09-R.json': { id: '2027-01-09-R', date: '2027-01-09', rtype: 'tf', items: [] },
       'daily/2027-01-04-K.json': { id: '2027-01-04-K', date: '2027-01-04', kind: 'drill', daily: true, title_uk: 'Слова', minutes: 7 },
       'daily/2027-01-05-K.json': { id: '2027-01-05-K', date: '2027-01-05', kind: 'minitext', daily: true, title_uk: 'Відповіді', minutes: 12 },
       'program.json': { teacher_review: { from: '2026-12-24' } },
